@@ -120,6 +120,8 @@ A cada tag, `.github/workflows/docker.yml` gera a imagem e publica em `ghcr.io/f
 O `.env` não entra na imagem. Em produção:
 
 - `APP_URL` deve ser o endereço público com `https`, e `APP_DEBUG=false`.
+- O sistema confia nos cabeçalhos `X-Forwarded-*` de qualquer proxy (`trustProxies` em `bootstrap/app.php`). Deixe o container
+  acessível só pelo proxy reverso, que deve enviar `X-Forwarded-Proto`.
 - Rode um segundo container da mesma imagem com `php artisan schedule:work`, para as sincronizações.
 - As fotos, imagens e arquivos enviados pelos docentes ficam em `storage/app/private`. Monte um volume nessa pasta ou use
   `FILESYSTEM_DISK=s3`; sem isso elas se perdem quando o container é trocado.
