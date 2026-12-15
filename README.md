@@ -1,0 +1,125 @@
+# Docentes
+
+Lista os docentes da unidade por departamento, com ativos e aposentados separados, e dá a cada docente um site próprio.
+
+As páginas não consultam o replicado. Dois comandos copiam os dados para o banco local uma vez por dia, de madrugada.
+O replicado é só de leitura: o sistema faz apenas `SELECT` nele.
+
+## Sincronização
+
+    php artisan docentes:sync
+    php artisan lattes:sync
+
+Com Docker:
+
+    docker exec -it docentes php artisan docentes:sync
+    docker exec -it docentes php artisan lattes:sync
+
+Rode nessa ordem: o `lattes:sync` busca os currículos dos docentes que já estão no banco local.
+
+| Comando | Horário | O que faz |
+| --- | --- | --- |
+| `docentes:sync` | 03:00 | Copia docentes ativos e aposentados, departamentos e e-mails @usp.br |
+| `lattes:sync` | 04:00 | Copia o Lattes, só dos currículos que mudaram: resumo, formação, prêmios, áreas, linhas e projetos de pesquisa, publicações, eventos, orientações, bancas, mídia e ORCID |
+
+A primeira carga do Lattes leva alguns minutos, porque baixa todos os currículos. Se for interrompida, rode de novo: ela continua de onde parou.
+Para baixar todos outra vez: `php artisan lattes:sync --todos`. Use depois de mudar o que é extraído, em `App\Support\LattesProducao::TIPOS`.
+
+### Agendamento
+
+O `docker-compose.yml` tem o serviço `scheduler`, que roda as tarefas nos horários acima. Sem ele, coloque no cron do servidor:
+
+    * * * * * cd /caminho/docentes && php artisan schedule:run >> /dev/null 2>&1
+
+Para conferir: `php artisan schedule:list`. A saída fica em `storage/logs/docentes-sync.log` e `storage/logs/lattes-sync.log`.
+
+### Quem aparece
+
+- Ninguém é apagado do banco local. Quem falece (`COMPLPESSOA.dtaflc`) ou deixa a unidade recebe `desativado_em`
+  e some da home; o site da pessoa sai do ar e ela não entra mais no sistema. Páginas e versões ficam guardadas.
+- Aposentados sem departamento no replicado são desconsiderados.
+- Se a pessoa voltar a aparecer no replicado, é reativada na sincronização seguinte.
+- Se a consulta vier sem ativos ou sem aposentados, nada é alterado.
+
+Para usar esses dados em outras partes do sistema:
+
+```php
+Docente::ativos()->get();
+Docente::aposentados()->get();
+Docente::visiveis()->get();                         // ativos e aposentados
+Docente::whereNotNull('desativado_em')->get();      // "falecido_em" preenchido se faleceu
+```
+
+## Instalação
+
+    cp .env.example .env
+    docker compose up --build -d
+    docker exec -it docentes composer install
+    docker exec -it docentes php artisan key:generate
+    docker exec -it docentes php artisan migrate
+    docker exec -it docentes php artisan docentes:sync
+    docker exec -it docentes php artisan lattes:sync
+
+Acesse http://127.0.0.1:8000. Antes de sincronizar, preencha no `.env`:
+
+- `REPLICADO_HOST`, `REPLICADO_PORT`, `REPLICADO_DATABASE`, `REPLICADO_USERNAME`, `REPLICADO_PASSWORD`
+- `REPLICADO_CODUNDCLG`: código da unidade (8 = FFLCH)
+- `SENHAUNICA_KEY`, `SENHAUNICA_SECRET`, `SENHAUNICA_CALLBACK_ID`: senha única. Em desenvolvimento use o `senhaunica-faker`
+  do `docker-compose.yml`, com a linha `127.0.0.1 auth.local` no `/etc/hosts`
+- `SENHAUNICA_ADMINS`: números USP dos admins, separados por vírgula
+
+## Quem entra
+
+Só docentes (ativos e aposentados, não desativados) e admins. Os demais recebem "Usuário sem acesso" ao voltar da senha única.
+A regra está em `App\Models\User::autorizado()` e vale a cada acesso às configurações, não só no login.
+
+Na home, admins veem o botão "Logar como" em cada docente. É o `loginas` da senhaunica-socialite, pelo número USP; para voltar
+à própria conta, use o botão de retorno no menu. `SENHAUNICA_DISABLE_LOGINAS=1` desliga o recurso.
+
+No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes que criaram ao menos uma página, com a data da
+última alteração. Usar só o Lattes ou trocar a foto ou o link não conta como página criada.
+
+## Site de cada docente
+
+- O endereço padrão é o que vem antes do `@usp.br`: `fulano@usp.br` fica em `/fulano`. Quem não tem e-mail @usp.br no
+  replicado não tem endereço padrão e precisa escolher um link nas configurações.
+- O botão verde "Configurar minha página" abre um passo a passo em `/configuracoes/passo-a-passo`, com uma pergunta por tela: foto, cores, link,
+  Lattes, páginas e menu. O botão fica em todas as telas de quem está logado,
+  para refazer o passo a passo inteiro ou rever só um item.
+- A engrenagem do menu leva a `/configuracoes`, com tudo em uma tela só. Nos dois, cada pessoa administra só o próprio site:
+  - **Foto**: aparece na lista da home. A pessoa envia um arquivo ou tira na hora com a câmera; o navegador recorta e reduz
+    antes de enviar. Sem foto, aparecem as iniciais. A câmera só funciona em `https` ou em `localhost`/`127.0.0.1`.
+  - **Cores**: oito paletas prontas, com prévia na hora. Valem só para o site da pessoa. Os logos são pintados com a cor principal,
+    sem arquivos separados. Para criar outra paleta, acrescente em `App\Support\Paleta::TODAS`.
+  - **Link alternativo**: um segundo endereço para o mesmo site, desde que não esteja em uso nem seja reservado pelo sistema.
+    Quando existe, é ele que a lista da home usa.
+  - **Páginas**: texto com imagens e arquivos (PDF, Word, planilhas etc., até 50 MB), em `/fulano/minha-pagina`.
+    Os formatos aceitos estão em `ArquivoController::EXTENSOES`.
+  - **Menu**: quais páginas aparecem e em que ordem.
+  - **Blocos laterais**: uma página também pode aparecer à esquerda ou à direita do texto, em todo o site. No celular, vai para baixo do texto.
+  - **Página inicial**: qual página abre em `/fulano`. O padrão é o Lattes; quem não tem Lattes no replicado aparece só com nome,
+    função e departamento.
+  - **Lattes**: põe no menu o item do Lattes. Quando ele não é a página inicial, fica em `/fulano/lattes`.
+- Dentro do site, o topo do tema mostra o nome do docente, que leva à página inicial dele. O logo leva à
+  lista geral. Para isso o cabeçalho da skin `fflch` foi copiado para `resources/views/vendor/laravel-usp-theme`.
+- O botão "Acessar minha página" leva ao próprio site. Só aparece para quem já tem endereço.
+- No próprio site, a pessoa vê o botão "Editar esta página" e edita ali mesmo.
+- Toda gravação guarda uma versão. Em "Versões" dá para ver e reverter; reverter cria uma versão nova.
+  Apagar uma página apaga também as versões dela.
+
+Uma rota nova do sistema sempre vence um endereço de docente igual. Antes de criar uma, confira a tabela `enderecos`.
+Nomes guardados para uso futuro ficam em `App\Support\Slug::RESERVADOS`.
+
+## Imagem Docker
+
+A cada tag, `.github/workflows/docker.yml` gera a imagem e publica em `ghcr.io/fflch/docentes:<tag>`:
+
+    git tag 1.0.0
+    git push origin 1.0.0
+
+O `.env` não entra na imagem. Em produção:
+
+- `APP_URL` deve ser o endereço público com `https`, e `APP_DEBUG=false`.
+- Rode um segundo container da mesma imagem com `php artisan schedule:work`, para as sincronizações.
+- As fotos, imagens e arquivos enviados pelos docentes ficam em `storage/app/private`. Monte um volume nessa pasta ou use
+  `FILESYSTEM_DISK=s3`; sem isso elas se perdem quando o container é trocado.
