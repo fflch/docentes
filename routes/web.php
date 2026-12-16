@@ -22,7 +22,7 @@ Route::get('/admin/paginas', [AdminController::class, 'paginas'])->middleware(['
 Route::middleware(['auth', 'can:configurar-site'])->prefix('configuracoes')->group(function () {
     Route::get('/', [ConfiguracaoController::class, 'index'])->name('configuracoes');
     Route::get('/passo-a-passo/{passo?}', [AssistenteController::class, 'show'])->name('assistente');
-    Route::put('/lattes', [AssistenteController::class, 'lattes'])->name('configuracoes.lattes');
+    Route::put('/paginas-prontas', [AssistenteController::class, 'prontas'])->name('configuracoes.prontas');
     Route::put('/endereco', [ConfiguracaoController::class, 'endereco'])->name('configuracoes.endereco');
     Route::put('/cores', [ConfiguracaoController::class, 'cores'])->name('configuracoes.cores');
     Route::put('/foto', [FotoController::class, 'update'])->name('configuracoes.foto');

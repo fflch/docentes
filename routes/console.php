@@ -14,3 +14,9 @@ Schedule::command('lattes:sync')
     ->dailyAt('04:00')
     ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/lattes-sync.log'));
+
+// Orientações, disciplinas e cursos de extensão do momento
+Schedule::command('atividades:sync')
+    ->dailyAt('05:00')
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/atividades-sync.log'));

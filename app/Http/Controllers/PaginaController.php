@@ -3,34 +3,48 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PaginaRequest;
+use App\Models\MenuItem;
 use App\Models\Pagina;
 use App\Support\Html;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Subpáginas do site da pessoa logada. As buscas partem sempre do site dela. */
 class PaginaController extends Controller
 {
     public function create(Request $request)
     {
-        return view('configuracoes.pagina', ['pagina' => new Pagina(['no_menu' => true, 'titulo' => $request->string('titulo')->limit(150, '')->toString()])]);
+        return view('configuracoes.pagina', [
+            'pagina' => new Pagina(['titulo' => $request->string('titulo')->limit(150, '')->toString()]),
+            'noMenu' => true,
+        ]);
     }
 
     public function store(PaginaRequest $request)
     {
         $site = $request->user()->site();
-        $site->paginas()->create($this->dados($request) + ['ordem' => $site->paginas()->max('ordem') + 1]);
+        DB::transaction(function () use ($request, $site) {
+            $pagina = $site->paginas()->create($this->dados($request) + ['ordem' => $site->paginas()->max('ordem') + 1]);
+            $site->alternarNoMenu(MenuItem::PAGINA, $pagina->id, $request->boolean('no_menu'));
+        });
 
         return $this->voltar('Página criada.');
     }
 
     public function edit(Request $request, int $pagina)
     {
-        return view('configuracoes.pagina', ['pagina' => $request->user()->site()->paginas()->findOrFail($pagina)]);
+        $pagina = $request->user()->site()->paginas()->findOrFail($pagina);
+
+        return view('configuracoes.pagina', ['pagina' => $pagina, 'noMenu' => $pagina->menuItem()->exists()]);
     }
 
     public function update(PaginaRequest $request, int $pagina)
     {
-        $request->user()->site()->paginas()->findOrFail($pagina)->update($this->dados($request));
+        $site = $request->user()->site();
+        DB::transaction(function () use ($request, $site, $pagina) {
+            $site->paginas()->findOrFail($pagina)->update($this->dados($request));
+            $site->alternarNoMenu(MenuItem::PAGINA, $pagina, $request->boolean('no_menu'));
+        });
 
         return $this->voltar('Página atualizada.');
     }
@@ -62,7 +76,6 @@ class PaginaController extends Controller
             'titulo' => $request->titulo,
             'slug' => $request->slug,
             'conteudo' => Html::limpar($request->conteudo),
-            'no_menu' => $request->boolean('no_menu'),
             'lateral' => $request->lateral,
         ];
     }

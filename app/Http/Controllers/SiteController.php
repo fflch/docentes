@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Endereco;
+use App\Models\MenuItem;
 use App\Models\Pagina;
 use App\Models\Site;
+use App\Support\PaginasProntas;
 use Uspdev\UspTheme\Facades\UspTheme;
 
 class SiteController extends Controller
@@ -18,19 +20,27 @@ class SiteController extends Controller
         // no site do docente, o topo do tema mostra o nome dele e leva à página inicial do site
         $topo = ['nome' => $site->nome, 'url' => route('site', $endereco->slug)];
 
-        $lattes = $site->docente?->lattes;
-        $lattesInicial = $lattes && $site->pagina_inicial_id === null;
-        if ($pagina === null ? $lattesInicial : strtolower($pagina) === 'lattes') {
-            abort_unless($lattes && ($lattesInicial || $site->mostrar_lattes), 404);
-            $this->montarMenu($site, $endereco->slug, null, true);
+        $prontas = PaginasProntas::disponiveis($site);
+        $inicial = $site->inicial($prontas);
+        $pronta = $pagina === null
+            ? (isset($prontas[$inicial]) ? $inicial : null)
+            : array_search(strtolower($pagina), array_map(fn ($p) => $p['slug'], $prontas), true);
+        if ($pronta) {
+            // fora do menu, uma página pronta só é pública se for a página inicial
+            abort_unless($pronta === $inicial || $site->menuItens()->where('tipo', $pronta)->exists(), 404);
+            $this->montarMenu($site, $endereco->slug, $prontas, $pronta);
 
-            return view('site.lattes', ['lattes' => $lattes, 'topo' => $topo] + $this->comum($site, null));
+            return view('site.'.$pronta, [
+                'topo' => $topo,
+                'lattes' => $site->docente->lattes,
+                'atividades' => $site->docente->atividades,
+            ] + $this->comum($site, null));
         }
 
         $atual = $pagina === null
             ? $site->paginaInicial
             : $site->paginas()->where('slug', strtolower($pagina))->firstOrFail();
-        $this->montarMenu($site, $endereco->slug, $atual);
+        $this->montarMenu($site, $endereco->slug, $prontas, $atual);
 
         return view('site.show', [
             'topo' => $topo,
@@ -53,28 +63,43 @@ class SiteController extends Controller
         ];
     }
 
-    /** Menu: só as páginas escolhidas, na ordem definida, com o endereço que o visitante usou */
-    private function montarMenu(Site $site, string $slug, ?Pagina $atual, bool $noLattes = false): void
+    /** Menu escolhido pela pessoa, com o endereço que o visitante usou. $atual: a página aberta ou o tipo da página pronta */
+    private function montarMenu(Site $site, string $slug, array $prontas, Pagina|string|null $atual): void
     {
-        $url = fn (?Pagina $p) => route('site', $p && $p->id !== $site->pagina_inicial_id ? [$slug, $p->slug] : [$slug]);
-        $paginas = $site->paginas()->where('no_menu', true)->get();
-        $temLattes = (bool) $site->docente?->lattes;
-        $lattesInicial = $temLattes && $site->pagina_inicial_id === null;
-        $urlLattes = route('site', $lattesInicial ? [$slug] : [$slug, 'lattes']);
+        $inicio = route('site', $slug);
+        $inicial = $site->inicial($prontas);
+        $url = fn (Pagina|string|null $p) => $p === null || ($p instanceof Pagina ? MenuItem::PAGINA.':'.$p->id : $p) === $inicial
+            ? $inicio
+            : route('site', [$slug, $p->slug ?? $prontas[$p]['slug']]);
 
         // o tema imprime "text" sem escapar
-        $itens = $paginas->map(fn ($p) => ['ordem' => $p->ordem, 'text' => e($p->titulo), 'title' => $p->titulo, 'url' => $url($p)]);
-        if ($temLattes && $site->mostrar_lattes) {
-            $itens->push(['ordem' => $site->lattes_ordem, 'text' => 'Lattes', 'url' => $urlLattes]);
+        $link = fn (MenuItem $i) => match (true) {
+            $i->tipo === MenuItem::PAGINA => ['text' => e($i->rotulo()), 'title' => $i->rotulo(), 'url' => $url($i->pagina)],
+            isset($prontas[$i->tipo]) => ['text' => e($i->rotulo()), 'title' => $i->rotulo(), 'url' => $url($i->tipo)],
+            default => null, // título sem página ou página pronta ainda sem dados
+        };
+
+        $porPai = $site->menuItens()->with('pagina')->get()->groupBy(fn ($i) => $i->pai_id ?? 0);
+        $itens = [];
+        $urls = [];
+        foreach ($porPai->get(0, []) as $item) {
+            $proprio = $link($item);
+            $subitens = collect($porPai->get($item->id, []))->map($link)->filter()->values()->all();
+            array_push($urls, ...array_column(array_filter([$proprio, ...$subitens]), 'url'));
+            if ($subitens) {
+                // no tema, um item com subitens só abre a lista: a página dele vai como a primeira da lista
+                $itens[] = ['text' => e($item->rotulo()), 'title' => $item->rotulo(), 'submenu' => array_values(array_filter([$proprio, ...$subitens]))];
+            } elseif ($proprio) {
+                $itens[] = $proprio;
+            }
         }
-        $itens = $itens->sortBy('ordem')->values()->all();
 
         // sem a página inicial no menu, o nome da pessoa faz esse papel
-        if (! in_array($url(null), array_column($itens, 'url'), true)) {
-            array_unshift($itens, ['text' => e($site->nome), 'title' => $site->nome, 'url' => $url(null)]);
+        if (! in_array($inicio, $urls, true)) {
+            array_unshift($itens, ['text' => e($site->nome), 'title' => $site->nome, 'url' => $inicio]);
         }
 
         UspTheme::addMenu('site', $itens);
-        UspTheme::activeUrl($noLattes ? $urlLattes : $url($atual));
+        UspTheme::activeUrl($url($atual));
     }
 }

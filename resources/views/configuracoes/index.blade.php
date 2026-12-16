@@ -27,8 +27,8 @@
     <p>
       <a class="btn btn-primary" href="{{ route('paginas.create') }}">Nova página</a>
     </p>
-    @if ($temLattes)
-      <p>Seu site abre com as informações do seu Lattes, a menos que você escolha outra página inicial. Para mostrar o Lattes também no menu, marque "No menu" na linha Currículo Lattes.</p>
+    @if (isset($prontas['lattes']))
+      <p>Seu site abre com as informações do seu Lattes, a menos que você escolha outra página inicial.</p>
     @endif
     @include('configuracoes.menu')
   </div>

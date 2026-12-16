@@ -12,11 +12,6 @@ class Site extends Model
 {
     protected $guarded = ['id'];
 
-    protected function casts(): array
-    {
-        return ['mostrar_lattes' => 'boolean'];
-    }
-
     public function docente(): BelongsTo
     {
         return $this->belongsTo(Docente::class, 'codpes', 'codpes');
@@ -45,9 +40,39 @@ class Site extends Model
         return $this->hasMany(Pagina::class)->orderBy('ordem')->orderBy('id');
     }
 
+    /** Itens e subitens, na ordem em que aparecem */
+    public function menuItens(): HasMany
+    {
+        return $this->hasMany(MenuItem::class)->orderBy('ordem')->orderBy('id');
+    }
+
+    /** Põe no fim do menu ou tira dele uma página própria (pagina_id) ou pronta */
+    public function alternarNoMenu(string $tipo, ?int $paginaId, bool $mostrar): void
+    {
+        $item = $this->menuItens()->where('tipo', $tipo)->where('pagina_id', $paginaId)->first();
+        if ($mostrar && ! $item) {
+            $this->menuItens()->create(['tipo' => $tipo, 'pagina_id' => $paginaId, 'ordem' => $this->menuItens()->max('ordem') + 1]);
+        } elseif (! $mostrar) {
+            $item?->delete(); // os subitens dele viram itens
+        }
+    }
+
     public function paginaInicial(): BelongsTo
     {
         return $this->belongsTo(Pagina::class, 'pagina_inicial_id');
+    }
+
+    /**
+     * O que abre no endereço do site: "pagina:12", o tipo de uma página pronta ou null (só os dados da pessoa).
+     * Sem escolha, ou se a página pronta escolhida não existir mais, é o Lattes. $prontas: PaginasProntas::disponiveis()
+     */
+    public function inicial(array $prontas): ?string
+    {
+        if ($this->pagina_inicial_id) {
+            return MenuItem::PAGINA.':'.$this->pagina_inicial_id;
+        }
+
+        return isset($prontas[$this->pagina_inicial_pronta]) ? $this->pagina_inicial_pronta : (isset($prontas['lattes']) ? 'lattes' : null);
     }
 
     public function imagens(): HasMany

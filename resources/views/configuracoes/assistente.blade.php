@@ -60,16 +60,18 @@
       @include('configuracoes.link', ['passo' => $proximo])
       @break
 
-    @case ('lattes')
-      <h1>Quer um item do Lattes no menu?</h1>
-      <p class="explica">As informações vêm do seu currículo e são atualizadas sozinhas.
-        @if ($site->pagina_inicial_id === null) Seu site já abre com elas, qualquer que seja a resposta. @endif</p>
-      <form method="post" action="{{ route('configuracoes.lattes') }}">
+    @case ('prontas')
+      <h1>Quais páginas prontas você quer no menu?</h1>
+      <p class="explica">O conteúdo vem dos sistemas da USP e é atualizado sozinho todos os dias. As que você não marcar não aparecem no site.
+        @if ($inicial = $prontas[$site->inicial($prontas)] ?? null) A exceção é a sua página inicial, {{ $inicial['titulo'] }}: seu site abre com ela, qualquer que seja a resposta. @endif</p>
+      <form method="post" action="{{ route('configuracoes.prontas') }}">
         @csrf @method('put')
         <input type="hidden" name="passo" value="{{ $proximo }}">
-        <fieldset class="escolhas" aria-label="Item do Lattes no menu">
-          <label><input type="radio" name="mostrar_lattes" value="1" @checked($site->mostrar_lattes)> Sim, mostrar no menu</label>
-          <label><input type="radio" name="mostrar_lattes" value="0" @checked(! $site->mostrar_lattes)> Não mostrar no menu</label>
+        <fieldset class="escolhas" aria-label="Páginas prontas no menu">
+          @foreach ($prontas as $tipo => $pronta)
+            <label><input type="checkbox" name="prontas[]" value="{{ $tipo }}" @checked($menuItens->contains('tipo', $tipo))>
+              <span>{{ $pronta['titulo'] }} <small class="d-block text-muted">{{ $pronta['descricao'] }}</small></span></label>
+          @endforeach
         </fieldset>
         <button class="btn btn-primary">Salvar e continuar</button>
       </form>
@@ -95,7 +97,7 @@
       @break
 
     @case ('menu')
-      <h1>Onde cada página aparece, e qual abre primeiro?</h1>
+      <h1>Como fica o menu, e qual página abre primeiro?</h1>
       <p class="explica">A página inicial é a que as pessoas veem ao entrar no seu site. Os blocos laterais aparecem ao lado do texto, em todas as páginas.</p>
       @include('configuracoes.menu', ['passo' => $proximo])
       @break

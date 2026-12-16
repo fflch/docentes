@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MenuItem;
 use App\Models\Pagina;
+use App\Models\Site;
+use App\Support\PaginasProntas;
 use App\Support\Paleta;
 use App\Support\Slug;
 use Illuminate\Http\Request;
@@ -20,7 +23,8 @@ class ConfiguracaoController extends Controller
             'site' => $site,
             'alternativo' => $site->alternativo,
             'paginas' => $site->paginas,
-            'temLattes' => (bool) $site->docente?->lattes()->exists(),
+            'prontas' => PaginasProntas::disponiveis($site),
+            'menuItens' => $site->menuItens()->with('pagina')->get(),
         ]);
     }
 
@@ -70,38 +74,83 @@ class ConfiguracaoController extends Controller
         return $this->voltar('Cores salvas.');
     }
 
-    /** Ordem das páginas, quais aparecem no menu e nos blocos laterais e qual abre o site */
+    /** Itens e subitens do menu, ordem das páginas, blocos laterais e qual página abre o site */
     public function menu(Request $request)
     {
         $dados = $request->validate([
-            'ordem' => 'required|array',
+            'com_menu' => 'boolean',
+            'itens' => 'array|max:100',
+            'itens.*.alvo' => ['required', 'regex:/^(pagina:\d+|[a-z]+)$/'],
+            'itens.*.titulo' => 'nullable|string|max:100|required_if:itens.*.alvo,'.MenuItem::GRUPO,
+            'itens.*.subitem' => 'nullable|boolean',
+            'ordem' => 'array',
             'ordem.*' => 'integer',
-            'no_menu' => 'array',
-            'no_menu.*' => 'integer',
-            'pagina_inicial' => 'nullable|integer',
+            'pagina_inicial' => ['nullable', 'string', 'regex:/^(pagina:\d+|\d+|[a-z]+)$/'],
             'lateral' => 'array',
             'lateral.*' => ['nullable', Rule::in(array_keys(Pagina::LATERAIS))],
+        ], [
+            'itens.*.titulo.required_if' => 'Dê um nome a cada título do menu.',
+            'itens.*.titulo.max' => 'O nome de um item do menu pode ter no máximo 100 caracteres.',
         ]);
-        $noMenu = $dados['no_menu'] ?? [];
         $site = $request->user()->site();
 
-        DB::transaction(function () use ($dados, $noMenu, $site) {
-            foreach (array_values($dados['ordem']) as $posicao => $id) {
-                if ((int) $id === 0) { // a linha do Lattes
-                    $site->update(['lattes_ordem' => $posicao + 1, 'mostrar_lattes' => in_array(0, $noMenu)]);
-
-                    continue;
-                }
+        DB::transaction(function () use ($dados, $site) {
+            foreach (array_values($dados['ordem'] ?? []) as $posicao => $id) {
                 $site->paginas()->whereKey($id)->update([
                     'ordem' => $posicao + 1,
-                    'no_menu' => in_array($id, $noMenu),
                     'lateral' => $dados['lateral'][$id] ?? null,
                 ]);
             }
-            // a busca parte do site da pessoa: página de outro site vira null
-            $site->update(['pagina_inicial_id' => $site->paginas()->find($dados['pagina_inicial'] ?? null)?->id]);
+            // só o número: formulário aberto antes de as páginas prontas poderem ser a inicial
+            $inicial = Str::after($dados['pagina_inicial'] ?? '', MenuItem::PAGINA.':');
+            $site->update([
+                // a busca parte do site da pessoa: página de outro site vira null
+                'pagina_inicial_id' => ctype_digit($inicial) ? $site->paginas()->find($inicial)?->id : null,
+                'pagina_inicial_pronta' => isset(PaginasProntas::TODAS[$inicial]) ? $inicial : null,
+            ]);
+
+            // sem o campo, o formulário é de antes de o menu ter subitens: não mexe nele
+            if ($dados['com_menu'] ?? false) {
+                $this->gravarMenu($site, $dados['itens'] ?? []);
+            }
         });
 
         return $this->voltar('Páginas e menu atualizados.');
+    }
+
+    /** Refaz o menu na ordem recebida. Um subitem fica dentro do último item que veio antes dele. */
+    private function gravarMenu(Site $site, array $itens): void
+    {
+        $paginas = $site->paginas()->pluck('id')->all();
+        $site->menuItens()->delete();
+        $pai = null;
+        $usados = [];
+        $ordem = 0;
+
+        foreach ($itens as $item) {
+            [$tipo, $paginaId] = explode(':', $item['alvo']) + [1 => null];
+            $valido = match ($tipo) {
+                MenuItem::PAGINA => in_array((int) $paginaId, $paginas, true),
+                MenuItem::GRUPO => true,
+                default => isset(PaginasProntas::TODAS[$tipo]),
+            };
+            // cada página aparece uma vez só
+            if (! $valido || ($tipo !== MenuItem::GRUPO && in_array($item['alvo'], $usados, true))) {
+                continue;
+            }
+            $usados[] = $item['alvo'];
+
+            $subitem = $pai && ($item['subitem'] ?? false) && $tipo !== MenuItem::GRUPO;
+            $novo = $site->menuItens()->create([
+                'tipo' => $tipo,
+                'pagina_id' => $paginaId,
+                'titulo' => $item['titulo'] ?? null,
+                'pai_id' => $subitem ? $pai->id : null,
+                'ordem' => ++$ordem,
+            ]);
+            if (! $subitem) {
+                $pai = $novo;
+            }
+        }
     }
 }

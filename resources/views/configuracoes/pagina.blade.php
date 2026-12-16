@@ -20,7 +20,7 @@
   @include('configuracoes.editor', ['conteudo' => $pagina->conteudo])
   <div class="form-group form-check">
     <input type="checkbox" class="form-check-input" id="no_menu" name="no_menu" value="1"
-      @checked(session()->hasOldInput() ? old('no_menu') : $pagina->no_menu)>
+      @checked(session()->hasOldInput() ? old('no_menu') : $noMenu)>
     <label class="form-check-label" for="no_menu">Mostrar no menu</label>
   </div>
   <div class="form-group">

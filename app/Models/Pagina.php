@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Pagina extends Model
 {
@@ -12,11 +13,6 @@ class Pagina extends Model
     const LATERAIS = ['esquerda' => 'Esquerda', 'direita' => 'Direita'];
 
     protected $guarded = ['id'];
-
-    protected function casts(): array
-    {
-        return ['no_menu' => 'boolean'];
-    }
 
     /** Cada gravação que muda o título ou o texto vira uma versão */
     protected static function booted(): void
@@ -31,6 +27,11 @@ class Pagina extends Model
     public function versoes(): HasMany
     {
         return $this->hasMany(Versao::class)->orderByDesc('id');
+    }
+
+    public function menuItem(): HasOne
+    {
+        return $this->hasOne(MenuItem::class);
     }
 
     public function site(): BelongsTo

@@ -2,25 +2,28 @@
 
 Lista os docentes da unidade por departamento, com ativos e aposentados separados, e dá a cada docente um site próprio.
 
-As páginas não consultam o replicado. Dois comandos copiam os dados para o banco local uma vez por dia, de madrugada.
+As páginas não consultam o replicado. Três comandos copiam os dados para o banco local uma vez por dia, de madrugada.
 O replicado é só de leitura: o sistema faz apenas `SELECT` nele.
 
 ## Sincronização
 
     php artisan docentes:sync
     php artisan lattes:sync
+    php artisan atividades:sync
 
 Com Docker:
 
     docker exec -it docentes php artisan docentes:sync
     docker exec -it docentes php artisan lattes:sync
+    docker exec -it docentes php artisan atividades:sync
 
-Rode nessa ordem: o `lattes:sync` busca os currículos dos docentes que já estão no banco local.
+Rode nessa ordem: os dois últimos buscam os dados dos docentes que já estão no banco local.
 
 | Comando | Horário | O que faz |
 | --- | --- | --- |
 | `docentes:sync` | 03:00 | Copia docentes ativos e aposentados, departamentos e e-mails @usp.br |
 | `lattes:sync` | 04:00 | Copia o Lattes, só dos currículos que mudaram: resumo, formação, prêmios, áreas, linhas e projetos de pesquisa, publicações, eventos, orientações, bancas, mídia e ORCID |
+| `atividades:sync` | 05:00 | Copia o que os docentes fazem no momento: orientações, disciplinas e cursos de extensão. Leva de um a dois minutos |
 
 A primeira carga do Lattes leva alguns minutos, porque baixa todos os currículos. Se for interrompida, rode de novo: ela continua de onde parou.
 Para baixar todos outra vez: `php artisan lattes:sync --todos`.
@@ -34,13 +37,25 @@ Os números do topo da página são contados nas próprias listas e levam a elas
 Os gráficos por ano ("Ao longo dos anos") também saem das listas gravadas, na hora de mostrar a página. O que entra em cada um está em
 `App\Support\LattesSeries::GRAFICOS`; aparecem os quatro primeiros que tiverem dados suficientes.
 
+### O que entra em "no momento"
+
+As consultas estão em `App\Services\ReplicadoAtividades`:
+
+- **Orientações**: pós-graduação com orientação aberta (`R39PGMORIDOC`) e aluno com vínculo ativo, inclusive coorientações; pós-doutorado e
+  pesquisa colaborativa (`PDPROJETO`) e iniciação científica (`ICTPROJETO`) com projeto ativo e dentro do prazo. Vale o nome social.
+- **Disciplinas da graduação**: turmas do semestre (`MINISTRANTE`, `TURMAGR`). O semestre vira em 1º de janeiro e em 1º de julho.
+- **Disciplinas da pós**: oferecimentos não cancelados entre a data de início e a de fim (`OFERECIMENTO`, `R32TURMINDOC`).
+- **Extensão**: edições aprovadas ou homologadas, entre a data de início e a de fim, em que a pessoa é ministrante, coordenadora ou vice.
+
+Se o replicado não devolver nenhuma orientação, nada é alterado.
+
 ### Agendamento
 
 O `docker-compose.yml` tem o serviço `scheduler`, que roda as tarefas nos horários acima. Sem ele, coloque no cron do servidor:
 
     * * * * * cd /caminho/docentes && php artisan schedule:run >> /dev/null 2>&1
 
-Para conferir: `php artisan schedule:list`. A saída fica em `storage/logs/docentes-sync.log` e `storage/logs/lattes-sync.log`.
+Para conferir: `php artisan schedule:list`. A saída fica em `storage/logs/`: `docentes-sync.log`, `lattes-sync.log` e `atividades-sync.log`.
 
 ### Quem aparece
 
@@ -68,6 +83,7 @@ Docente::whereNotNull('desativado_em')->get();      // "falecido_em" preenchido 
     docker exec -it docentes php artisan migrate
     docker exec -it docentes php artisan docentes:sync
     docker exec -it docentes php artisan lattes:sync
+    docker exec -it docentes php artisan atividades:sync
 
 Acesse http://127.0.0.1:8000. Antes de sincronizar, preencha no `.env`:
 
@@ -93,7 +109,7 @@ No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes 
 - O endereço padrão é o que vem antes do `@usp.br`: `fulano@usp.br` fica em `/fulano`. Quem não tem e-mail @usp.br no
   replicado não tem endereço padrão e precisa escolher um link nas configurações.
 - O botão verde "Configurar minha página" abre um passo a passo em `/configuracoes/passo-a-passo`, com uma pergunta por tela: foto, cores, link,
-  Lattes, páginas e menu. O botão fica em todas as telas de quem está logado,
+  páginas prontas, páginas e menu. O botão fica em todas as telas de quem está logado,
   para refazer o passo a passo inteiro ou rever só um item.
 - A engrenagem do menu leva a `/configuracoes`, com tudo em uma tela só. Nos dois, cada pessoa administra só o próprio site:
   - **Foto**: aparece na lista da home e no topo da página do Lattes. A pessoa envia um arquivo ou tira na hora com a câmera; o navegador recorta e reduz
@@ -104,11 +120,13 @@ No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes 
     Quando existe, é ele que a lista da home usa.
   - **Páginas**: texto com imagens e arquivos (PDF, Word, planilhas etc., até 50 MB), em `/fulano/minha-pagina`.
     Os formatos aceitos estão em `ArquivoController::EXTENSOES`.
-  - **Menu**: quais páginas aparecem e em que ordem.
+  - **Menu**: itens e subitens (dois níveis), em qualquer ordem. Um item pode ter nome diferente do título da página, e há títulos sem
+    página, só para agrupar subitens. Uma página com subitens aparece como a primeira da lista que se abre.
+  - **Páginas prontas**: Lattes, Orientações em andamento, Disciplinas e Cursos de extensão. O conteúdo é automático; a pessoa só põe cada uma
+    em qualquer ponto do menu ou em nenhum. Fora do menu, a página só abre se for a inicial. Ficam em `App\Support\PaginasProntas`.
   - **Blocos laterais**: uma página também pode aparecer à esquerda ou à direita do texto, em todo o site. No celular, vai para baixo do texto.
-  - **Página inicial**: qual página abre em `/fulano`. O padrão é o Lattes; quem não tem Lattes no replicado aparece só com nome,
-    função e departamento.
-  - **Lattes**: põe no menu o item do Lattes. Quando ele não é a página inicial, fica em `/fulano/lattes`.
+  - **Página inicial**: qual página abre em `/fulano`: qualquer uma, própria ou pronta, mesmo fora do menu. O padrão é o Lattes; quem não tem
+    Lattes no replicado aparece só com nome, função e departamento.
 - Dentro do site, o topo do tema mostra o nome do docente, que leva à página inicial dele. O logo leva à
   lista geral. Para isso o cabeçalho da skin `fflch` foi copiado para `resources/views/vendor/laravel-usp-theme`.
 - O botão "Acessar minha página" leva ao próprio site. Só aparece para quem já tem endereço.
@@ -118,6 +136,9 @@ No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes 
 
 Uma rota nova do sistema sempre vence um endereço de docente igual. Antes de criar uma, confira a tabela `enderecos`.
 Nomes guardados para uso futuro ficam em `App\Support\Slug::RESERVADOS`.
+
+O menu fica em `menu_itens`. As colunas `paginas.no_menu`, `sites.mostrar_lattes` e `sites.lattes_ordem` são do menu antigo: não são mais usadas
+e ficaram no banco só para permitir voltar à versão anterior.
 
 ## Imagem Docker
 

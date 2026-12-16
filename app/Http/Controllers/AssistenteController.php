@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Site;
+use App\Support\PaginasProntas;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Passo a passo do botão "Configurar minha página": uma pergunta por tela, que pode ser refeito quando a pessoa quiser.
@@ -15,7 +17,7 @@ class AssistenteController extends Controller
         'foto' => 'Foto',
         'cores' => 'Cores',
         'link' => 'Link',
-        'lattes' => 'Lattes',
+        'prontas' => 'Páginas prontas',
         'paginas' => 'Páginas',
         'menu' => 'Menu',
         'pronto' => 'Pronto',
@@ -26,8 +28,8 @@ class AssistenteController extends Controller
     public function show(Request $request, string $passo = 'foto')
     {
         $site = $request->user()->site();
-        $temLattes = (bool) $site->docente?->lattes()->exists();
-        $passos = $this->passos($site, $temLattes);
+        $prontas = PaginasProntas::disponiveis($site);
+        $passos = $this->passos($site, $prontas);
         if (! isset($passos[$passo])) {
             return redirect()->route('assistente');
         }
@@ -37,7 +39,8 @@ class AssistenteController extends Controller
 
         return view('configuracoes.assistente', [
             'site' => $site,
-            'temLattes' => $temLattes,
+            'prontas' => $prontas,
+            'menuItens' => $site->menuItens()->with('pagina')->get(),
             'paginas' => $site->paginas,
             'alternativo' => $site->alternativo,
             'passos' => $passos,
@@ -49,25 +52,28 @@ class AssistenteController extends Controller
         ]);
     }
 
-    public function lattes(Request $request)
+    /** Quais páginas prontas ficam no menu; a posição é escolhida no passo do menu */
+    public function prontas(Request $request)
     {
-        $dados = $request->validate(
-            ['mostrar_lattes' => 'required|boolean'],
-            ['mostrar_lattes.*' => 'Escolha uma das opções.'],
-        );
-        $request->user()->site()->update($dados);
+        $escolhidas = $request->validate(['prontas' => 'array', 'prontas.*' => 'string'])['prontas'] ?? [];
+        $site = $request->user()->site();
+        DB::transaction(function () use ($site, $escolhidas) {
+            foreach (array_keys(PaginasProntas::disponiveis($site)) as $tipo) {
+                $site->alternarNoMenu($tipo, null, in_array($tipo, $escolhidas, true));
+            }
+        });
 
-        return $this->voltar('Escolha do Lattes salva.');
+        return $this->voltar('Escolha das páginas prontas salva.');
     }
 
     /** Só os passos que fazem sentido para a pessoa */
-    private function passos(Site $site, bool $temLattes): array
+    private function passos(Site $site, array $prontas): array
     {
         $passos = self::PASSOS;
-        if (! $temLattes) {
-            unset($passos['lattes']);
+        if (! $prontas) {
+            unset($passos['prontas']);
         }
-        if ($site->paginas->isEmpty()) {
+        if (! $prontas && $site->paginas->isEmpty()) {
             unset($passos['menu']); // não há o que ordenar
         }
 

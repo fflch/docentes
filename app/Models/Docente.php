@@ -43,6 +43,11 @@ class Docente extends Model
         return $this->hasOne(Lattes::class);
     }
 
+    public function atividades(): HasOne
+    {
+        return $this->hasOne(Atividades::class);
+    }
+
     /** Ativos e aposentados que não foram desativados */
     public function scopeVisiveis(Builder $query): void
     {
