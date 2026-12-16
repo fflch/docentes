@@ -17,6 +17,7 @@
     --fflch-ink: #24272b;
     --fflch-muted: #5f6368;
     --fflch-line: #e4e2dd;
+    --fflch-menu: {{ $cores['cor'] }}12; /* a cor da paleta, quase transparente (7%) */
   }
   body { color: var(--fflch-ink); }
 
@@ -28,19 +29,19 @@
   html #skin_header .fflch-logo-img { -webkit-mask: url({{ $logo('logo_fflch.png') }}) center / contain no-repeat; mask: url({{ $logo('logo_fflch.png') }}) center / contain no-repeat; }
   html #skin_header .fflch-logo-usp-img { -webkit-mask: url({{ $logo('usp.png') }}) center / contain no-repeat; mask: url({{ $logo('usp.png') }}) center / contain no-repeat; }
 
-  /* Menu claro */
-  html #menu { background: #fff; color: var(--fflch-ink); box-shadow: none; border-top: 1px solid var(--fflch-line); border-bottom: 1px solid var(--fflch-line); }
+  /* Menu claro, com um véu da cor da paleta para se separar do conteúdo */
+  html #menu { background: var(--fflch-menu); color: var(--fflch-ink); box-shadow: none; border-top: 1px solid var(--fflch-line); border-bottom: 1px solid var(--fflch-line); }
   html #menu .fflch-navbar .nav-link, html #menu .fflch-navbar .navbar-brand { color: var(--fflch-ink); font-size: .95rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
-  html #menu .fflch-navbar .nav-link:hover, html #menu .fflch-navbar .nav-link:focus, html #menu .fflch-navbar .show > .nav-link { color: var(--fflch-blue); background: var(--fflch-blue-50); }
+  html #menu .fflch-navbar .nav-link:hover, html #menu .fflch-navbar .nav-link:focus, html #menu .fflch-navbar .show > .nav-link { color: var(--fflch-blue); background: #fff; }
   html #menu .fflch-navbar .nav-link.active { color: var(--fflch-blue); background: transparent; font-weight: 700; }
   html #menu .fflch-navbar .nav-link:focus-visible { outline-color: var(--fflch-blue); }
   html #menu .fflch-navbar .navbar-toggler { color: var(--fflch-ink); border-color: var(--fflch-line); letter-spacing: 0; text-transform: none; font-size: .95rem; }
-  html #menu .fflch-navbar .navbar-toggler:hover, html #menu .fflch-navbar .navbar-toggler:focus { background: var(--fflch-blue-50); }
+  html #menu .fflch-navbar .navbar-toggler:hover, html #menu .fflch-navbar .navbar-toggler:focus { background: #fff; }
   html #menu .fflch-navbar .navbar-toggler .navbar-toggler-icon { filter: invert(1) brightness(.2); } /* o ícone do tema é branco */
   html #menu:not(:has(.nav-link)) { border-bottom: 0; } /* visitante na lista geral: menu sem itens */
   html #menu:not(:has(.nav-link)) .fflch-navbar { display: none; }
   @media (max-width: 575.98px) {
-    html #menu .fflch-navbar .navbar-nav .dropdown-menu { background: var(--fflch-blue-50); border-left-color: var(--fflch-line); }
+    html #menu .fflch-navbar .navbar-nav .dropdown-menu { background: #fff; border-left-color: var(--fflch-line); }
     html #menu .fflch-navbar .navbar-nav .dropdown-menu .dropdown-item,
     html #menu .fflch-navbar .navbar-nav .dropdown-menu .dropdown-item:hover,
     html #menu .fflch-navbar .navbar-nav .dropdown-menu .dropdown-item:focus,

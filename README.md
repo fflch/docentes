@@ -23,7 +23,16 @@ Rode nessa ordem: o `lattes:sync` busca os currículos dos docentes que já est�
 | `lattes:sync` | 04:00 | Copia o Lattes, só dos currículos que mudaram: resumo, formação, prêmios, áreas, linhas e projetos de pesquisa, publicações, eventos, orientações, bancas, mídia e ORCID |
 
 A primeira carga do Lattes leva alguns minutos, porque baixa todos os currículos. Se for interrompida, rode de novo: ela continua de onde parou.
-Para baixar todos outra vez: `php artisan lattes:sync --todos`. Use depois de mudar o que é extraído, em `App\Support\LattesProducao::TIPOS`.
+Para baixar todos outra vez: `php artisan lattes:sync --todos`.
+
+Ao mudar o que é extraído (`App\Support\LattesProducao` e `LattesXml`), aumente `LattesXml::VERSAO`: o `lattes:sync` seguinte baixa
+todos de novo. Até lá o site mostra a cópia anterior.
+
+Os números do topo da página são contados nas próprias listas e levam a elas. "Participações em eventos", "Apresentações de trabalho" e
+"Organização de eventos" são registros separados no Lattes, e a mesma ida a um evento pode estar em mais de um: não devem ser somados.
+
+Os gráficos por ano ("Ao longo dos anos") também saem das listas gravadas, na hora de mostrar a página. O que entra em cada um está em
+`App\Support\LattesSeries::GRAFICOS`; aparecem os quatro primeiros que tiverem dados suficientes.
 
 ### Agendamento
 
@@ -87,7 +96,7 @@ No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes 
   Lattes, páginas e menu. O botão fica em todas as telas de quem está logado,
   para refazer o passo a passo inteiro ou rever só um item.
 - A engrenagem do menu leva a `/configuracoes`, com tudo em uma tela só. Nos dois, cada pessoa administra só o próprio site:
-  - **Foto**: aparece na lista da home. A pessoa envia um arquivo ou tira na hora com a câmera; o navegador recorta e reduz
+  - **Foto**: aparece na lista da home e no topo da página do Lattes. A pessoa envia um arquivo ou tira na hora com a câmera; o navegador recorta e reduz
     antes de enviar. Sem foto, aparecem as iniciais. A câmera só funciona em `https` ou em `localhost`/`127.0.0.1`.
   - **Cores**: oito paletas prontas, com prévia na hora. Valem só para o site da pessoa. Os logos são pintados com a cor principal,
     sem arquivos separados. Para criar outra paleta, acrescente em `App\Support\Paleta::TODAS`.

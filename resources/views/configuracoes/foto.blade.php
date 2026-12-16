@@ -36,7 +36,7 @@
         <button type="button" class="btn btn-outline-secondary foto-cancelar">Cancelar</button>
       </form>
       <p class="text-danger" id="foto-erro" role="alert" hidden></p>
-      <small class="text-muted">A foto aparece na lista de docentes, aberta a todos. Sem foto, aparecem as iniciais do seu nome.</small>
+      <small class="text-muted">A foto aparece na lista de docentes e na página do seu Lattes, abertas a todos. Sem foto, a lista mostra as iniciais do seu nome.</small>
     </div>
     <input type="file" id="foto-original" accept="image/*" aria-label="Escolher foto" hidden>
   </div>

@@ -25,11 +25,12 @@ class SyncLattes extends Command
         }
 
         $locais = Lattes::get(['docente_id', 'atualizado_em'])->keyBy('docente_id');
-        $incompletos = Lattes::whereNull('producao')->pluck('docente_id', 'docente_id');
-        $pendentes = array_filter($datas, function ($d, $codpes) use ($docentes, $locais, $incompletos) {
+        // copiados por uma versão anterior da extração: baixa de novo mesmo que o currículo não tenha mudado
+        $emDia = Lattes::whereNotNull('producao')->where('perfil->versao', LattesXml::VERSAO)->pluck('docente_id', 'docente_id');
+        $pendentes = array_filter($datas, function ($d, $codpes) use ($docentes, $locais, $emDia) {
             $local = $locais->get($docentes[$codpes]);
 
-            return $this->option('todos') || ! $local || $incompletos->has($docentes[$codpes])
+            return $this->option('todos') || ! $local || ! $emDia->has($docentes[$codpes])
                 || $local->atualizado_em?->toDateString() !== $d['data'];
         }, ARRAY_FILTER_USE_BOTH);
         $this->info(count($datas).' docentes com Lattes, '.count($pendentes).' para atualizar.');

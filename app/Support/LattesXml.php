@@ -7,6 +7,9 @@ use SimpleXMLElement;
 /** Extrai do XML do Lattes as informações mostradas no site do docente. */
 class LattesXml
 {
+    /** Aumente ao mudar o que é extraído: o próximo lattes:sync baixa de novo todos os currículos. */
+    const VERSAO = 2;
+
     const FORMACAO = [
         'GRADUACAO' => 'Graduação',
         'ESPECIALIZACAO' => 'Especialização',
@@ -17,13 +20,21 @@ class LattesXml
         'LIVRE-DOCENCIA' => 'Livre-docência',
     ];
 
+    /**
+     * Números do topo: nome => [grupo, lista] de LattesProducao::TIPOS; sem lista, soma o grupo todo.
+     * São contados nas próprias listas, para o total nunca divergir do que aparece embaixo.
+     */
     const ESTATISTICAS = [
-        'Artigos' => '//ARTIGO-PUBLICADO',
-        'Livros' => '//LIVRO-PUBLICADO-OU-ORGANIZADO',
-        'Capítulos' => '//CAPITULO-DE-LIVRO-PUBLICADO',
-        'Orientações de mestrado concluídas' => '//ORIENTACOES-CONCLUIDAS-PARA-MESTRADO',
-        'Orientações de doutorado concluídas' => '//ORIENTACOES-CONCLUIDAS-PARA-DOUTORADO',
-        'Participações em eventos' => '//PARTICIPACAO-EM-EVENTOS-CONGRESSOS/*',
+        'Artigos' => ['Publicações', 'Artigos em periódicos'],
+        'Livros' => ['Publicações', 'Livros'],
+        'Capítulos' => ['Publicações', 'Capítulos de livros'],
+        'Apresentações de trabalho' => ['Eventos', 'Apresentações de trabalho'],
+        'Eventos organizados' => ['Eventos', 'Organização de eventos'],
+        'Participações em eventos' => ['Eventos', 'Participações em eventos'],
+        'Orientações de mestrado concluídas' => ['Orientações', 'Mestrado'],
+        'Orientações de doutorado concluídas' => ['Orientações', 'Doutorado'],
+        'Supervisões de pós-doutorado concluídas' => ['Orientações', 'Pós-doutorado'],
+        'Participações em bancas' => ['Bancas', null],
     ];
 
     /** @return array{resumo: ?string, formacao: array, estatisticas: array, premios: array, orcid: ?string, perfil: array, producao: array} */
@@ -39,6 +50,7 @@ class LattesXml
                     'curso' => $texto($f['NOME-CURSO']) ?: null,
                     'instituicao' => $texto($f['NOME-INSTITUICAO']),
                     'ano' => $texto($f['ANO-DE-CONCLUSAO']) ?: $texto($f['ANO-DE-OBTENCAO-DO-TITULO']) ?: null,
+                    'situacao' => ['EM_ANDAMENTO' => 'em andamento', 'INCOMPLETO' => 'incompleto'][(string) $f['STATUS-DO-CURSO']] ?? null,
                 ];
             }
         }
@@ -49,14 +61,18 @@ class LattesXml
         ], $xml->xpath('//PREMIO-TITULO'));
         usort($premios, fn ($a, $b) => $a['ano'] <=> $b['ano']);
 
+        $producao = LattesProducao::extrair($xml);
+
         return [
             'resumo' => $texto($xml->{'DADOS-GERAIS'}->{'RESUMO-CV'}['TEXTO-RESUMO-CV-RH']) ?: null,
             'formacao' => $formacao,
-            'estatisticas' => array_map(fn ($caminho) => count($xml->xpath($caminho)), self::ESTATISTICAS),
+            'estatisticas' => array_map(fn ($e) => $e[1]
+                ? count($producao[$e[0]][$e[1]] ?? [])
+                : array_sum(array_map('count', $producao[$e[0]] ?? [])), self::ESTATISTICAS),
             'premios' => $premios,
             'orcid' => preg_match('/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/', (string) $xml->{'DADOS-GERAIS'}['ORCID-ID'], $m) ? $m[0] : null,
-            'perfil' => LattesProducao::perfil($xml),
-            'producao' => LattesProducao::extrair($xml),
+            'perfil' => ['versao' => self::VERSAO] + LattesProducao::perfil($xml),
+            'producao' => $producao,
         ];
     }
 }

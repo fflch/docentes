@@ -21,7 +21,7 @@
               <div>
                 <span class="titulo">{{ $i['titulo'] }}</span>
                 @isset ($i['inicio'])
-                  <span class="suave">{{ implode(' · ', array_filter([$i['fim'] ? 'Até '.$i['fim'] : 'Em andamento', implode(', ', $i['financiadores'])])) }}</span>
+                  <span class="suave">{{ implode(' · ', array_filter([$i['natureza'] ?? null, $i['fim'] ? 'Até '.$i['fim'] : (($i['desativado'] ?? false) ? 'Desativado' : 'Em andamento'), implode(', ', $i['financiadores'])])) }}</span>
                 @endisset
                 @if ($i['descricao'])
                   <p class="descricao">{{ $i['descricao'] }}</p>
@@ -39,7 +39,7 @@
   <section id="{{ Str::slug($grupo) }}">
     <h2>{{ $grupo }}</h2>
     @foreach ($tipos as $titulo => $itens)
-      <details @if ($loop->first) open @endif>
+      <details id="{{ Str::slug($grupo.' '.$titulo) }}" @if ($loop->first) open @endif>
         <summary>{{ $titulo }} <span>{{ count($itens) }}</span></summary>
         <ol class="itens">
           @foreach ($itens as $i)
