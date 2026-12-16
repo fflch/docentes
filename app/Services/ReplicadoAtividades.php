@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\LattesProducao;
 use Illuminate\Support\Str;
 use Uspdev\Replicado\DB;
 
@@ -179,6 +180,8 @@ class ReplicadoAtividades extends ReplicadoDocentes
         $saida = [];
         foreach ($linhas as $l) {
             if (isset($pedidos[(int) $l['codpes']])) {
+                // títulos e nomes podem vir com entidades HTML (&#x201c;), como no Lattes
+                $l = array_map(fn ($v) => is_string($v) ? LattesProducao::texto($v) : $v, $l);
                 $saida[(int) $l['codpes']][] = $formato($l);
             }
         }

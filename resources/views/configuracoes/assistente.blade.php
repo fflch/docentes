@@ -42,6 +42,12 @@
   </ol>
 
   @switch ($atual)
+    @case ('ter-pagina')
+      <h1>Você quer ter uma página?</h1>
+      <p class="explica">Se não quiser, seu site inteiro fica fora do ar.</p>
+      @include('configuracoes.ter-pagina', ['passo' => $proximo])
+      @break
+
     @case ('foto')
       <h1>Quer mostrar uma foto sua?</h1>
       <p class="explica">Ela é opcional e aparece ao lado do seu nome na lista de docentes. Você pode tirar uma agora ou enviar um arquivo.</p>
@@ -103,9 +109,11 @@
       @break
 
     @case ('pronto')
-      <h1>Sua página está pronta</h1>
+      <h1>{{ $site->sem_pagina ? 'Sua página está desativada' : 'Sua página está pronta' }}</h1>
       <p class="explica">Você pode refazer este passo a passo quando quiser, inteiro ou só um item, pelo botão "Configurar minha página".</p>
-      @if ($site->endereco)
+      @if ($site->sem_pagina)
+        <p>Seu nome aparece na lista de docentes, sem link. <a href="{{ route('assistente', 'ter-pagina') }}">Ativar minha página</a></p>
+      @elseif ($site->endereco)
         <a class="btn btn-success btn-lg" href="{{ route('site', $site->endereco->slug) }}">Ver minha página</a>
       @else
         <p class="alert alert-warning">Falta escolher um endereço para que ela possa ser acessada. <a href="{{ route('assistente', 'link') }}">Escolher o endereço</a></p>

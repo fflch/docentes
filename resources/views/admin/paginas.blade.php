@@ -37,7 +37,7 @@
     <tbody>
       @foreach ($docentes as $docente)
         @php
-          $slug = $docente->site->endereco?->slug;
+          $slug = $docente->site->enderecoPublico()?->slug;
         @endphp
         <tr>
           <td>
@@ -47,7 +47,7 @@
                 @if ($slug)
                   <a href="{{ route('site', $slug) }}">{{ $docente->nome }}</a><br><small class="text-muted">/{{ $slug }}</small>
                 @else
-                  {{ $docente->nome }}<br><small class="text-muted">Sem endereço</small>
+                  {{ $docente->nome }}<br><small class="text-muted">{{ $docente->site->sem_pagina ? 'Página desativada' : 'Sem endereço' }}</small>
                 @endif
               </div>
             </div>

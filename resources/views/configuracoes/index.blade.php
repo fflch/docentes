@@ -5,7 +5,17 @@
 @section('content')
 <h1 class="h3 mb-3">Configurar meu site</h1>
 
+<div class="card mb-4">
+  <h2 class="card-header h5 mb-0">Ter uma página</h2>
+  <div class="card-body">
+    @include('configuracoes.ter-pagina')
+  </div>
+</div>
+
 @include('configuracoes.foto')
+
+{{-- com a página desativada, o resto não tem efeito; volta como estava ao ativar --}}
+@unless ($site->sem_pagina)
 
 <div class="card mb-4">
   <h2 class="card-header h5 mb-0">Cores</h2>
@@ -33,4 +43,5 @@
     @include('configuracoes.menu')
   </div>
 </div>
+@endunless
 @endsection

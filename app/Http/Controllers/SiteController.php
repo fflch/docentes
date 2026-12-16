@@ -18,7 +18,8 @@ class SiteController extends Controller
         abort_unless($site && $site->publicado(), 404);
 
         // no site do docente, o topo do tema mostra o nome dele e leva à página inicial do site
-        $topo = ['nome' => $site->nome, 'url' => route('site', $endereco->slug)];
+        // "endereco" é o que se divulga: o link alternativo ou, se não houver, o do e-mail
+        $topo = ['nome' => $site->nome, 'url' => route('site', $endereco->slug), 'endereco' => route('site', $site->endereco->slug)];
 
         $prontas = PaginasProntas::disponiveis($site);
         $inicial = $site->inicial($prontas);

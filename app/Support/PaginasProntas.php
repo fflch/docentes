@@ -4,7 +4,7 @@ namespace App\Support;
 
 use App\Models\Site;
 
-/** Páginas de conteúdo automático, copiado do replicado. A pessoa só escolhe se e onde aparecem no menu. */
+/** Páginas de conteúdo automático, copiado do replicado. Vêm todas no menu (Site::booted); a pessoa só escolhe se e onde aparecem. */
 class PaginasProntas
 {
     const TODAS = [

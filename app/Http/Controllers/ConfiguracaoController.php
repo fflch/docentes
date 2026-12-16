@@ -28,6 +28,16 @@ class ConfiguracaoController extends Controller
         ]);
     }
 
+    /** A pessoa pode não querer uma página: o site inteiro sai do ar, sem apagar nada */
+    public function terPagina(Request $request)
+    {
+        $request->validate(['ter_pagina' => 'required|boolean'], ['ter_pagina.*' => 'Escolha se você quer ter uma página.']);
+        $ter = $request->boolean('ter_pagina');
+        $request->user()->site()->update(['sem_pagina' => ! $ter]);
+
+        return $this->voltar($ter ? 'Sua página está ativada.' : 'Sua página está desativada. Seu nome continua na lista de docentes, sem link.');
+    }
+
     /** Link alternativo: um por pessoa, além do endereço do e-mail. Em branco, é removido. */
     public function endereco(Request $request)
     {

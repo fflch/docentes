@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 class AssistenteController extends Controller
 {
     const PASSOS = [
+        'ter-pagina' => 'Ter página',
         'foto' => 'Foto',
         'cores' => 'Cores',
         'link' => 'Link',
@@ -25,7 +26,7 @@ class AssistenteController extends Controller
 
     const SUGESTOES = ['Pesquisa', 'Ensino', 'Publicações', 'Orientações', 'Projetos', 'Contato'];
 
-    public function show(Request $request, string $passo = 'foto')
+    public function show(Request $request, string $passo = 'ter-pagina')
     {
         $site = $request->user()->site();
         $prontas = PaginasProntas::disponiveis($site);
@@ -70,6 +71,9 @@ class AssistenteController extends Controller
     private function passos(Site $site, array $prontas): array
     {
         $passos = self::PASSOS;
+        if ($site->sem_pagina) {
+            return array_intersect_key($passos, array_flip(['ter-pagina', 'foto', 'pronto'])); // a foto aparece na lista de docentes
+        }
         if (! $prontas) {
             unset($passos['prontas']);
         }

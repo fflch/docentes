@@ -108,28 +108,31 @@ No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes 
 
 - O endereço padrão é o que vem antes do `@usp.br`: `fulano@usp.br` fica em `/fulano`. Quem não tem e-mail @usp.br no
   replicado não tem endereço padrão e precisa escolher um link nas configurações.
-- O botão verde "Configurar minha página" abre um passo a passo em `/configuracoes/passo-a-passo`, com uma pergunta por tela: foto, cores, link,
+- O botão verde "Configurar minha página" abre um passo a passo em `/configuracoes/passo-a-passo`, com uma pergunta por tela: ter ou não uma página, foto, cores, link,
   páginas prontas, páginas e menu. O botão fica em todas as telas de quem está logado,
   para refazer o passo a passo inteiro ou rever só um item.
 - A engrenagem do menu leva a `/configuracoes`, com tudo em uma tela só. Nos dois, cada pessoa administra só o próprio site:
+  - **Ter uma página**: quem não quer pode desativá-la. O site inteiro sai do ar e o nome continua na home, sem link. Nada é apagado, e a
+    pessoa pode ativar de novo quando quiser (`sites.sem_pagina`). Imagens e arquivos já enviados continuam abrindo pelo link direto.
   - **Foto**: aparece na lista da home e no topo da página do Lattes. A pessoa envia um arquivo ou tira na hora com a câmera; o navegador recorta e reduz
     antes de enviar. Sem foto, aparecem as iniciais. A câmera só funciona em `https` ou em `localhost`/`127.0.0.1`.
   - **Cores**: oito paletas prontas, com prévia na hora. Valem só para o site da pessoa. Os logos são pintados com a cor principal,
     sem arquivos separados. Para criar outra paleta, acrescente em `App\Support\Paleta::TODAS`.
   - **Link alternativo**: um segundo endereço para o mesmo site, desde que não esteja em uso nem seja reservado pelo sistema.
-    Quando existe, é ele que a lista da home usa.
+    Quando existe, é ele que a lista da home usa e mostra; sem ele, vale o do e-mail.
   - **Páginas**: texto com imagens e arquivos (PDF, Word, planilhas etc., até 50 MB), em `/fulano/minha-pagina`.
     Os formatos aceitos estão em `ArquivoController::EXTENSOES`.
   - **Menu**: itens e subitens (dois níveis), em qualquer ordem. Um item pode ter nome diferente do título da página, e há títulos sem
     página, só para agrupar subitens. Uma página com subitens aparece como a primeira da lista que se abre.
-  - **Páginas prontas**: Lattes, Orientações em andamento, Disciplinas e Cursos de extensão. O conteúdo é automático; a pessoa só põe cada uma
-    em qualquer ponto do menu ou em nenhum. Fora do menu, a página só abre se for a inicial. Ficam em `App\Support\PaginasProntas`.
+  - **Páginas prontas**: Lattes, Orientações em andamento, Disciplinas e Cursos de extensão. O conteúdo é automático. Todas
+    já vêm no menu; a pessoa pode mudar a posição de cada uma ou tirá-la. Fora do menu, a página só abre se for a inicial. Ficam em `App\Support\PaginasProntas`.
   - **Blocos laterais**: uma página também pode aparecer à esquerda ou à direita do texto, em todo o site. No celular, vai para baixo do texto.
   - **Página inicial**: qual página abre em `/fulano`: qualquer uma, própria ou pronta, mesmo fora do menu. O padrão é o Lattes; quem não tem
     Lattes no replicado aparece só com nome, função e departamento.
 - Dentro do site, o topo do tema mostra o nome do docente, que leva à página inicial dele. O logo leva à
-  lista geral. Para isso o cabeçalho da skin `fflch` foi copiado para `resources/views/vendor/laravel-usp-theme`.
+  lista geral. Para isso o cabeçalho e a barra de login da skin `fflch` foram copiados para `resources/views/vendor/laravel-usp-theme`.
 - O botão "Acessar minha página" leva ao próprio site. Só aparece para quem já tem endereço.
+- Toda página do site mostra ao público o endereço dele, na faixa do login, com um botão para copiar: o link alternativo ou, sem ele, o do e-mail.
 - No próprio site, a pessoa vê o botão "Editar esta página" e edita ali mesmo.
 - Toda gravação guarda uma versão. Em "Versões" dá para ver e reverter; reverter cria uma versão nova.
   Apagar uma página apaga também as versões dela.

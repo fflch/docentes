@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PaginasProntas;
 use App\Support\Slug;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,23 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Site extends Model
 {
     protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['sem_pagina' => 'boolean'];
+    }
+
+    /** O site de um docente já nasce com todas as páginas prontas no menu */
+    protected static function booted(): void
+    {
+        static::created(function (Site $site) {
+            if ($site->docente()->exists()) {
+                foreach (array_keys(PaginasProntas::TODAS) as $tipo) {
+                    $site->alternarNoMenu($tipo, null, true);
+                }
+            }
+        });
+    }
 
     public function docente(): BelongsTo
     {
@@ -33,6 +51,12 @@ class Site extends Model
     public function endereco(): HasOne
     {
         return $this->hasOne(Endereco::class)->ofMany(['padrao' => 'min', 'id' => 'min']);
+    }
+
+    /** Endereço para links públicos: null se a pessoa não quer ter página ou ainda não tem endereço */
+    public function enderecoPublico(): ?Endereco
+    {
+        return $this->sem_pagina ? null : $this->endereco;
     }
 
     public function paginas(): HasMany
@@ -91,10 +115,10 @@ class Site extends Model
         return $this->belongsTo(Imagem::class, 'foto_id');
     }
 
-    /** No ar enquanto a pessoa puder administrá-lo: docente não desativado ou admin */
+    /** No ar enquanto a pessoa quiser ter página e puder administrá-la: docente não desativado ou admin */
     public function publicado(): bool
     {
-        return User::autorizado($this->codpes);
+        return ! $this->sem_pagina && User::autorizado($this->codpes);
     }
 
     /**

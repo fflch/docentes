@@ -42,6 +42,7 @@
   .docentes .nome { display: block; font-weight: 500; }
   .docentes a.pessoa:hover .nome { color: var(--cor); }
   .docentes .funcao { display: block; font-size: .875rem; color: var(--suave); }
+  .docentes .url { display: block; margin-top: .15rem; font-size: .8rem; color: var(--cor); overflow-wrap: anywhere; }
   .docentes .nomes li { position: relative; }
   .docentes .logar-como { position: absolute; right: .7rem; bottom: .55rem; padding: .15rem .6rem; font-size: .8rem; border: 1px solid var(--linha); border-radius: 1rem; background: #fff; color: var(--cor); }
   .docentes .logar-como:hover, .docentes .logar-como:focus { background: var(--destaque); border-color: var(--destaque); }
@@ -110,15 +111,17 @@
               <ul class="nomes">
                 @foreach ($grupo[$tipo] as $docente)
                   @php
-                    $endereco = $docente->site?->endereco;
+                    $endereco = $docente->site?->enderecoPublico();
                   @endphp
                   <li>
-                    {{-- sem endereço (falta o e-mail @usp.br) o cartão não é link --}}
+                    {{-- sem endereço (falta o e-mail @usp.br) ou com a página desativada pela pessoa, o cartão não é link --}}
                     <{{ $endereco ? 'a' : 'div' }} class="pessoa" @if ($endereco) href="{{ route('site', $endereco->slug) }}" @endif>
                       @include('partials.bolinha', ['nome' => $docente->nome, 'foto' => $docente->site?->foto])
                       <span>
                         <span class="nome">{{ $docente->nome }}</span>
                         <span class="funcao">{{ $docente->funcao }}</span>
+                        {{-- sem o https://, para caber no cartão --}}
+                        @if ($endereco) <span class="url">{{ Str::after(route('site', $endereco->slug), '://') }}</span> @endif
                       </span>
                     </{{ $endereco ? 'a' : 'div' }}>
                     @if ($logarComo)
