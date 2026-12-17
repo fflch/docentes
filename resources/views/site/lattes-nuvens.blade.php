@@ -19,8 +19,8 @@
 
       return $itens;
   };
-  $palavras = $nuvem($nuvens['palavras'] ?? [], 40);
-  $coautores = $nuvem($nuvens['coautores'] ?? [], 30);
+  $palavras = $nuvem($nuvens['palavras'] ?? [], 25);
+  $coautores = $nuvem($nuvens['coautores'] ?? [], 20);
   $trabalhos = fn ($n) => $n === 1 ? '1 trabalho' : $n.' trabalhos';
 @endphp
 <style>
