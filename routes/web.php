@@ -29,8 +29,11 @@ Route::middleware(['auth', 'can:configurar-site'])->prefix('configuracoes')->gro
     Route::put('/foto', [FotoController::class, 'update'])->name('configuracoes.foto');
     Route::delete('/foto', [FotoController::class, 'destroy']);
     Route::put('/menu', [ConfiguracaoController::class, 'menu'])->name('configuracoes.menu');
+    Route::get('/arquivos', [ArquivoController::class, 'index'])->name('arquivos.index');
     Route::post('/arquivos', [ArquivoController::class, 'store'])->name('arquivos.store');
     Route::post('/imagens', [ImagemController::class, 'store'])->name('imagens.store');
+    Route::delete('/imagens/{imagem}', [ImagemController::class, 'destroy'])->name('imagens.destroy');
+    Route::delete('/arquivos/{arquivo}', [ArquivoController::class, 'destroy'])->name('arquivos.destroy');
     Route::put('/paginas/{pagina}/conteudo', [PaginaController::class, 'updateConteudo'])->name('paginas.conteudo');
     Route::get('/paginas/{pagina}/versoes', [VersaoController::class, 'index'])->name('versoes.index');
     Route::get('/paginas/{pagina}/versoes/{versao}', [VersaoController::class, 'show'])->name('versoes.show');

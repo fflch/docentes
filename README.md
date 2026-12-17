@@ -23,7 +23,7 @@ Rode nessa ordem: os dois últimos buscam os dados dos docentes que já estão n
 | --- | --- | --- |
 | `docentes:sync` | 03:00 | Copia docentes ativos e aposentados, departamentos e e-mails @usp.br |
 | `lattes:sync` | 04:00 | Copia o Lattes, só dos currículos que mudaram: resumo, formação, prêmios, áreas, linhas e projetos de pesquisa, publicações, eventos, orientações, bancas, mídia e ORCID |
-| `atividades:sync` | 05:00 | Copia o que os docentes fazem no momento: orientações, disciplinas e cursos de extensão. Leva de um a dois minutos |
+| `atividades:sync` | 05:00 | Copia orientações, disciplinas e cursos de extensão, os em andamento e os já concluídos, e os programas de pós-graduação. Leva uns cinco minutos |
 
 A primeira carga do Lattes leva alguns minutos, porque baixa todos os currículos. Se for interrompida, rode de novo: ela continua de onde parou.
 Para baixar todos outra vez: `php artisan lattes:sync --todos`.
@@ -48,6 +48,45 @@ As consultas estão em `App\Services\ReplicadoAtividades`:
 - **Extensão**: edições aprovadas ou homologadas, entre a data de início e a de fim, em que a pessoa é ministrante, coordenadora ou vice.
 
 Se o replicado não devolver nenhuma orientação, nada é alterado.
+
+### O que entra no histórico
+
+Fica abaixo do que está em andamento, na mesma página, em tabela.
+
+- **Orientações concluídas**: pós-graduação defendida (`AGPROGRAMA.dtadfapgm`) de quem orientava ou coorientava na defesa, com o título
+  do último depósito (`TRABALHOPROG`); o orientador provisório (`PGM`) fica de fora. Pós-doutorado, pesquisa colaborativa e iniciação
+  científica não cancelados que já passaram da data de fim.
+- **Disciplinas de outros semestres**: uma linha por disciplina, com quantas vezes e em que período foi dada. Graduação por semestre, pós pelo
+  ano de início do oferecimento. Só o passado: turmas de semestres futuros, que já aparecem no replicado, ficam de fora.
+- **Extensão concluída**: edições que já terminaram e foram oferecidas (`APR`, `HMG`, `PCE`, `PCA`, `PCD`, `PCR`, `INV`).
+
+Se uma dessas consultas vier vazia para todos, fica o que já estava gravado.
+
+### Outras unidades
+
+Nenhuma consulta filtra pela unidade: disciplinas e cursos de extensão que o docente dá em outra unidade aparecem, porque o replicado
+da unidade traz `MINISTRANTE`, `OFERECIMENTO` e os cursos de extensão de toda a USP. Orientações e credenciamentos não: `R39PGMORIDOC`
+e `R25CRECREDOC` só trazem os programas da unidade e alguns interunidades. Orientandos de programas de fora (por exemplo, Ciência
+Ambiental, 106002) estão em `AGPROGRAMA`, mas sem a ligação com o orientador; para eles aparecerem, o replicado precisaria trazer essas linhas.
+
+### Pós-graduação
+
+- **Programas**: credenciamento atual para orientar (`R25CRECREDOC`), um por área, com o ano do primeiro credenciamento na área.
+- **Linhas de pesquisa**: as do Lattes. O replicado tem `LINHAPESQUISA`, mas são as linhas da área do programa, sem ligação com o docente.
+
+A página "Pós-graduação" entra no menu dos sites criados a partir de 12/2026. Quem já tinha site a acrescenta no menu, se quiser.
+
+## Configurações do site
+
+Em `/configuracoes`, uma aba para cada assunto: Geral (ter página, foto, página inicial, cores e endereços), Minhas páginas, Arquivos,
+Páginas automáticas, Menu e Blocos laterais. Cada aba grava só a parte dela. O passo a passo (`/configuracoes/passo-a-passo`) segue a
+mesma ordem e usa as mesmas telas.
+
+- Páginas automáticas com dados abrem pelo endereço mesmo fora do menu.
+- Blocos laterais podem ser páginas próprias (`paginas.lateral` e `paginas.ordem`) ou automáticas (`sites.blocos_prontos`, com a ordem
+  na mesma sequência). A automática aparece no bloco como um resumo, com link para a página inteira.
+- Imagens e arquivos não têm ligação com as páginas no banco: a aba Arquivos acha onde cada um é usado pelo endereço no texto. Só é
+  possível apagar o que nenhuma página usa (e a imagem que não é a foto).
 
 ### Agendamento
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Endereco;
+use App\Models\Imagem;
 use App\Models\MenuItem;
 use App\Models\Pagina;
 use App\Models\Site;
@@ -27,15 +28,16 @@ class SiteController extends Controller
             ? (isset($prontas[$inicial]) ? $inicial : null)
             : array_search(strtolower($pagina), array_map(fn ($p) => $p['slug'], $prontas), true);
         if ($pronta) {
-            // fora do menu, uma página pronta só é pública se for a página inicial
-            abort_unless($pronta === $inicial || $site->menuItens()->where('tipo', $pronta)->exists(), 404);
+            // com dados, a página pronta tem endereço público mesmo fora do menu: a pessoa pode divulgá-lo
             $this->montarMenu($site, $endereco->slug, $prontas, $pronta);
 
             return view('site.'.$pronta, [
                 'topo' => $topo,
                 'lattes' => $site->docente->lattes,
                 'atividades' => $site->docente->atividades,
-            ] + $this->comum($site, null));
+                // o Lattes já mostra a foto em todo caso, no próprio cabeçalho
+                'retrato' => $pronta === $inicial && $pronta !== 'lattes' ? $site->foto : null,
+            ] + $this->comum($site, $pronta, $prontas));
         }
 
         $atual = $pagina === null
@@ -47,20 +49,46 @@ class SiteController extends Controller
             'topo' => $topo,
             'docente' => $site->docente?->load('departamento'),
             'pagina' => $atual,
-        ] + $this->comum($site, $atual));
+            'retrato' => $this->retrato($site, $atual),
+        ] + $this->comum($site, $atual, $prontas));
+    }
+
+    /**
+     * Foto que abre a página inicial, seja ela qual for. Fica de fora se a pessoa já a pôs no texto da página,
+     * para não aparecer duas vezes em quem já tinha montado a página inicial com ela.
+     */
+    private function retrato(Site $site, ?Pagina $atual): ?Imagem
+    {
+        $foto = $site->foto;
+        $inicial = $atual === null || $atual->id === $site->pagina_inicial_id;
+        if (! $foto || ! $inicial) {
+            return null;
+        }
+
+        return str_contains((string) $atual?->conteudo, route('imagens.show', $foto, false)) ? null : $foto;
     }
 
     /** O que toda página do site usa (site/layout.blade.php) */
-    private function comum(Site $site, ?Pagina $atual): array
+    private function comum(Site $site, Pagina|string|null $atual, array $prontas): array
     {
+        // a página aberta não se repete no bloco lateral
+        $proprias = $site->paginas()->whereIn('lateral', array_keys(Pagina::LATERAIS))
+            ->when($atual instanceof Pagina, fn ($q) => $q->whereKeyNot($atual->id))
+            ->get()->map(fn ($p) => ['lado' => $p->lateral, 'ordem' => $p->ordem, 'pagina' => $p]);
+        // automáticas em bloco: só as que têm dados; o resumo leva à página inteira
+        $automaticas = collect($site->blocos_prontos ?? [])
+            ->filter(fn ($b) => isset($prontas[$b['tipo']]) && $b['tipo'] !== $atual && isset(Pagina::LATERAIS[$b['lado']]))
+            ->map(fn ($b) => $b + [
+                'titulo' => $prontas[$b['tipo']]['titulo'],
+                'url' => $site->endereco ? route('site', [$site->endereco->slug, $prontas[$b['tipo']]['slug']]) : null,
+            ]);
+
         return [
             'site' => $site,
             // o dono edita as páginas ali mesmo
             'dono' => auth()->check() && auth()->user()->codpes == $site->codpes,
-            // a página aberta não se repete no bloco lateral
-            'laterais' => $site->paginas()->whereIn('lateral', array_keys(Pagina::LATERAIS))
-                ->when($atual, fn ($q) => $q->whereKeyNot($atual->id))
-                ->get()->groupBy('lateral'),
+            'laterais' => $proprias->concat($automaticas)->sortBy('ordem')->groupBy('lado'),
+            'docenteBlocos' => $automaticas->isNotEmpty() ? $site->docente : null,
         ];
     }
 

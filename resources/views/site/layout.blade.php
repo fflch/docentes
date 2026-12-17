@@ -16,11 +16,19 @@
     #skin_login_bar .fflch-login-bar { flex-wrap: wrap; gap: .25rem .75rem; }
     #skin_login_bar .fflch-login-bar-start { flex: 1 0 100%; } /* não cabem lado a lado */
   }
+  /* foto da pessoa na página inicial (o Lattes tem a dele, no cabeçalho) */
+  .retrato-inicial { float: right; width: 7.5rem; height: 7.5rem; margin: 0 0 1rem 1.5rem; border-radius: 50%; object-fit: cover; background: var(--fflch-blue-50, #eef2fa); }
+  @media (max-width: 575px) { .retrato-inicial { width: 5.5rem; height: 5.5rem; margin-left: 1rem; } }
   .com-laterais { display: grid; gap: 2rem; }
   .com-laterais > * { min-width: 0; }
   .com-laterais .bloco { padding: 1.25rem; margin-bottom: 1.25rem; border-radius: .8rem; background: var(--fflch-blue-50, #eef2fa); }
   .com-laterais .bloco h2 { font-size: 1.15rem; font-weight: 700; color: var(--fflch-blue, #062b6f); margin: 0 0 .75rem; }
   .com-laterais .bloco .conteudo-site > :last-child { margin-bottom: 0; }
+  .com-laterais .bloco-pronto ul { list-style: none; margin: 0 0 .75rem; padding: 0; }
+  .com-laterais .bloco-pronto li { padding: .3rem 0; border-bottom: 1px solid var(--fflch-line, #e4e2dd); font-size: .95rem; overflow-wrap: anywhere; }
+  .com-laterais .bloco-pronto li:last-child { border-bottom: 0; }
+  .com-laterais .bloco-pronto .numero { font-weight: 700; color: var(--fflch-blue, #062b6f); }
+  .com-laterais .bloco-pronto .ver-tudo { font-weight: 600; text-decoration: underline; }
   .com-laterais .lattes .row > * { flex: 0 0 100%; max-width: 100%; } /* o miolo fica estreito para duas colunas */
   @media (min-width: 992px) {
     .com-laterais { align-items: start; }
@@ -37,18 +45,27 @@
 @section('content')
 {{-- no celular os blocos ficam abaixo do texto --}}
 <div class="{{ $laterais->isNotEmpty() ? 'com-laterais '.$laterais->keys()->implode(' ') : '' }}">
-  <main>@yield('miolo')</main>
+  <main>
+    @if ($retrato ?? null)
+      <img class="retrato-inicial" src="{{ route('imagens.show', $retrato, false) }}" alt="Foto de {{ $site->nome }}" width="120" height="120">
+    @endif
+    @yield('miolo')
+  </main>
   @foreach ($laterais as $lado => $blocos)
     <aside class="lateral-{{ $lado }}" aria-label="Bloco lateral {{ $lado === 'esquerda' ? 'esquerdo' : 'direito' }}">
-      @foreach ($blocos as $bloco)
-        <section class="bloco">
-          <h2>{{ $bloco->titulo }}</h2>
-          {{-- HTML já limpo ao salvar (App\Support\Html) --}}
-          <div class="conteudo-site">{!! $bloco->conteudo !!}</div>
-          @if ($dono)
-            <p class="mt-3 mb-0"><a class="btn btn-sm btn-outline-primary" href="{{ route('paginas.edit', $bloco) }}" aria-label="Editar {{ $bloco->titulo }}">Editar</a></p>
-          @endif
-        </section>
+      @foreach ($blocos as $item)
+        @if ($bloco = $item['pagina'] ?? null)
+          <section class="bloco">
+            <h2>{{ $bloco->titulo }}</h2>
+            {{-- HTML já limpo ao salvar (App\Support\Html) --}}
+            <div class="conteudo-site">{!! $bloco->conteudo !!}</div>
+            @if ($dono)
+              <p class="mt-3 mb-0"><a class="btn btn-sm btn-outline-primary" href="{{ route('paginas.edit', $bloco) }}" aria-label="Editar {{ $bloco->titulo }}">Editar</a></p>
+            @endif
+          </section>
+        @else
+          @include('site.bloco-pronto', ['bloco' => $item, 'docente' => $docenteBlocos])
+        @endif
       @endforeach
     </aside>
   @endforeach

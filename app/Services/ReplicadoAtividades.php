@@ -137,24 +137,32 @@ class ReplicadoAtividades extends ReplicadoDocentes
     /** Edições aprovadas (APR) ou homologadas (HMG) e em andamento, que a pessoa ministra ou coordena */
     public function extensao(array $codpes): array
     {
-        $this->conectar();
         $hoje = now()->format('Ymd');
+
+        return $this->edicoesExtensao($codpes,
+            "ec.staedi IN ('APR', 'HMG') AND e.dtainiofeedi <= '{$hoje}' AND e.dtafimofeedi >= '{$hoje}'",
+            fn ($l) => mb_strtolower($l['nome']));
+    }
+
+    /** Edições que atendem a $condicao, que a pessoa ministra ou coordena. $condicao usa e (EDICAOCURSOOFECEU) e ec (EDICAOCURSOCEU). */
+    private function edicoesExtensao(array $codpes, string $condicao, callable $ordem): array
+    {
+        $this->conectar();
         $campos = 'c.codcurceu, e.codedicurceu, c.nomcurceu AS nome, m.dscmdlceu AS modalidade, c.fmtcurceu AS formato,
             convert(varchar(10), e.dtainiofeedi, 23) AS inicio, convert(varchar(10), e.dtafimofeedi, 23) AS fim';
         $edicoes = 'FROM EDICAOCURSOOFECEU e
             JOIN EDICAOCURSOCEU ec ON ec.codund = e.codund AND ec.codcurceu = e.codcurceu AND ec.codedicurceu = e.codedicurceu
             JOIN CURSOCEU c ON c.codund = e.codund AND c.codcurceu = e.codcurceu
             LEFT JOIN MODALIDCURSOCEU m ON m.codmdlceu = c.codmdlceu';
-        $ativas = "ec.staedi IN ('APR', 'HMG') AND e.dtainiofeedi <= '{$hoje}' AND e.dtafimofeedi >= '{$hoje}'";
         $mesmaEdicao = 'x.codund = e.codund AND x.codcurceu = e.codcurceu AND x.codedicurceu = e.codedicurceu AND x.numseqofeedi = e.numseqofeedi';
 
         // papéis 1 e 2 de PAPELRESPONSAVELCEU; os outros são de quem assina certificados
         $linhas = array_merge(
             DB::fetchAll("SELECT DISTINCT x.codpes, {$campos}, CASE WHEN x.codpaprsp = 1 THEN 'Coordenação' ELSE 'Vice-coordenação' END AS papel
-                {$edicoes} JOIN RESPONSAVELEDICAOCEU x ON {$mesmaEdicao} WHERE {$ativas} AND x.codpaprsp IN (1, 2)"),
+                {$edicoes} JOIN RESPONSAVELEDICAOCEU x ON {$mesmaEdicao} WHERE {$condicao} AND x.codpaprsp IN (1, 2)"),
             DB::fetchAll("SELECT DISTINCT n.codpes, {$campos}, 'Docente' AS papel
                 {$edicoes} JOIN OFERECIMENTOATIVIDADECEU x ON {$mesmaEdicao}
-                JOIN MINISTRANTECEU n ON n.codofeatvceu = x.codofeatvceu WHERE {$ativas}"),
+                JOIN MINISTRANTECEU n ON n.codofeatvceu = x.codofeatvceu WHERE {$condicao}"),
         );
         $cursos = [];
         foreach ($linhas as $l) {
@@ -170,7 +178,162 @@ class ReplicadoAtividades extends ReplicadoDocentes
             'papeis' => array_values(array_unique($l['papeis'])),
             'inicio' => $l['inicio'],
             'fim' => $l['fim'],
-        ], fn ($l) => mb_strtolower($l['nome']));
+        ], $ordem);
+    }
+
+    /**
+     * Orientações que terminaram. Pós-graduação: defendidas, de quem orientava ou coorientava na defesa
+     * (a orientação não terminou antes dela; o orientador provisório, PGM, fica de fora), com o título do trabalho depositado.
+     * Pós-doutorado, pesquisa colaborativa e iniciação científica: projetos não cancelados que já passaram da data de fim.
+     * Só aparecem as dos programas que o replicado da unidade traz em R39PGMORIDOC.
+     */
+    public function orientacoesConcluidas(array $codpes): array
+    {
+        $this->conectar();
+        $hoje = now()->format('Ymd');
+        $linhas = [];
+
+        // um trabalho pode ter sido depositado mais de uma vez: vale o último depósito
+        $pg = DB::fetchAll("SELECT r.codpes, r.tiport, a.nivpgm, p.nompesttd AS nome, t.tittrb AS detalhe,
+                convert(varchar(10), a.dtadfapgm, 23) AS data
+            FROM R39PGMORIDOC r
+            JOIN AGPROGRAMA a ON a.codpes = r.codpespgm AND a.codare = r.codare AND a.numseqpgm = r.numseqpgm
+            JOIN PESSOA p ON p.codpes = r.codpespgm
+            LEFT JOIN TRABALHOPROG t ON t.codpes = a.codpes AND t.codare = a.codare AND t.numseqpgm = a.numseqpgm
+                AND t.dtadpotrb = (SELECT max(t2.dtadpotrb) FROM TRABALHOPROG t2
+                    WHERE t2.codpes = a.codpes AND t2.codare = a.codare AND t2.numseqpgm = a.numseqpgm)
+            WHERE r.tiport IN ('ORI', 'COO', 'EXC') AND a.dtadfapgm IS NOT NULL AND a.dtadfapgm <= '{$hoje}'
+              AND (r.dtafimort IS NULL OR r.dtafimort >= a.dtadfapgm)");
+        foreach ($pg as $l) {
+            if ($nivel = self::NIVEIS[trim((string) $l['nivpgm'])] ?? null) {
+                $linhas[] = ['tipo' => $nivel, 'coorientacao' => $l['tiport'] === 'COO'] + $l;
+            }
+        }
+
+        // a pessoa supervisionava o projeto até o fim dele
+        $pos = DB::fetchAll("SELECT DISTINCT s.codpesspv AS codpes, p.nompesttd AS nome, j.titprj AS detalhe, j.codmdl,
+                convert(varchar(10), j.dtafimprj, 23) AS data
+            FROM PDPROJETO j
+            JOIN PDPROJETOSUPERVISOR s ON s.anoprj = j.anoprj AND s.codprj = j.codprj
+            JOIN PESSOA p ON p.codpes = j.codpes_pd
+            WHERE j.staatlprj IN ('Ativo', 'Aprovado', 'Encerrado') AND j.codmdl IN (2, 24) AND j.dtafimprj < '{$hoje}'
+              AND (s.dtafimspv IS NULL OR s.dtafimspv >= j.dtafimprj)");
+        foreach ($pos as $l) {
+            $linhas[] = ['tipo' => (int) $l['codmdl'] === 2 ? 'Pós-doutorado' : 'Pesquisa colaborativa'] + $l;
+        }
+
+        $ic = DB::fetchAll("SELECT j.codpesrsp AS codpes, p.nompesttd AS nome, j.titprj AS detalhe, convert(varchar(10), j.dtafimprj, 23) AS data
+            FROM ICTPROJETO j
+            JOIN PESSOA p ON p.codpes = j.codpesalu
+            WHERE j.staprj IN ('Ativo', 'Aprovado', 'Finalizado') AND j.dtacanprj IS NULL AND j.dtafimprj < '{$hoje}'");
+        foreach ($ic as $l) {
+            $linhas[] = ['tipo' => 'Iniciação científica'] + $l;
+        }
+
+        // do mais recente para o mais antigo
+        return $this->porDocente($linhas, $codpes, fn ($l) => [
+            'tipo' => $l['tipo'],
+            'nome' => trim($l['nome']),
+            'detalhe' => trim((string) $l['detalhe']),
+            'coorientacao' => $l['coorientacao'] ?? false,
+            'ano' => (int) substr($l['data'], 0, 4),
+        ], fn ($l) => (9999 - $l['ano']).mb_strtolower($l['nome']));
+    }
+
+    /**
+     * Disciplinas ministradas antes do semestre atual (graduação) ou já encerradas (pós), uma linha por disciplina,
+     * com os períodos em que foram dadas: "2025/2" na graduação e o ano de início do oferecimento na pós.
+     */
+    public function disciplinasAnteriores(array $codpes): array
+    {
+        $this->conectar();
+        $hoje = now()->format('Ymd');
+        $semestre = self::semestre();
+        $linhas = [];
+
+        foreach (array_chunk(array_map('intval', $codpes), 50) as $lote) {
+            // codtur começa pelo semestre: '2026143' < '20262'
+            array_push($linhas, ...DB::fetchAll("SELECT DISTINCT 'graduacao' AS nivel, m.codpes, m.coddis AS codigo, d.nomdis AS nome,
+                    substring(m.codtur, 1, 5) AS periodo
+                FROM MINISTRANTE m
+                JOIN TURMAGR t ON t.coddis = m.coddis AND t.verdis = m.verdis AND t.codtur = m.codtur
+                JOIN DISCIPLINAGR d ON d.coddis = m.coddis AND d.verdis = m.verdis
+                WHERE m.codpes IN (".implode(',', $lote).") AND m.codtur < '{$semestre}' AND t.statur <> 'D'"));
+            array_push($linhas, ...DB::fetchAll("SELECT DISTINCT 'pos' AS nivel, r.codpes, o.sgldis AS codigo, d.nomdis AS nome,
+                    convert(varchar(4), year(o.dtainiofe)) AS periodo
+                FROM OFERECIMENTO o
+                JOIN R32TURMINDOC r ON r.sgldis = o.sgldis AND r.numseqdis = o.numseqdis AND r.numofe = o.numofe
+                JOIN DISCIPLINA d ON d.sgldis = o.sgldis AND d.numseqdis = o.numseqdis
+                WHERE r.codpes IN (".implode(',', $lote).") AND o.dtacantur IS NULL AND o.dtafimofe < '{$hoje}'"));
+        }
+
+        // o nome que vale é o do período mais recente: a disciplina pode ter mudado de nome entre versões
+        usort($linhas, fn ($a, $b) => strcmp($a['periodo'], $b['periodo']));
+        $disciplinas = [];
+        foreach ($linhas as $l) {
+            $chave = $l['codpes'].'-'.$l['nivel'].'-'.trim($l['codigo']);
+            $disciplinas[$chave] = ['nome' => $l['nome'], 'periodos' => $disciplinas[$chave]['periodos'] ?? []] + $l;
+            $disciplinas[$chave]['periodos'][] = $l['nivel'] === 'pos' ? $l['periodo'] : substr($l['periodo'], 0, 4).'/'.substr($l['periodo'], 4);
+        }
+
+        // as dadas mais recentemente primeiro
+        return $this->porDocente($disciplinas, $codpes, fn ($l) => [
+            'nivel' => $l['nivel'],
+            'codigo' => trim($l['codigo']),
+            'nome' => trim($l['nome']),
+            'periodos' => array_values(array_unique($l['periodos'])), // o mesmo semestre em duas turmas conta uma vez
+        ], fn ($l) => (9999 - (int) end($l['periodos'])).$l['codigo']);
+    }
+
+    /** Edições que já terminaram e foram oferecidas (não as solicitadas, reprovadas ou canceladas), que a pessoa ministrou ou coordenou */
+    public function extensaoConcluida(array $codpes): array
+    {
+        $hoje = now()->format('Ymd');
+
+        return $this->edicoesExtensao($codpes,
+            "ec.staedi IN ('APR', 'HMG', 'PCE', 'PCA', 'PCD', 'PCR', 'INV') AND e.dtafimofeedi < '{$hoje}'",
+            fn ($l) => (9999 - (int) substr($l['fim'], 0, 4)).mb_strtolower($l['nome']));
+    }
+
+    /**
+     * Pós-graduação: programas em que a pessoa está credenciada para orientar agora (R25CRECREDOC), um por área,
+     * com o nível mais alto, o ano do primeiro credenciamento na área e a validade do atual.
+     * Devolve [codpes => ['credenciamentos' => [...]]]. Como as orientações, só vêm os programas que o replicado da unidade traz.
+     * A coordenação de programa (R10DOCCOOCUR) ficou de fora: os dados não batiam com a realidade.
+     */
+    public function programas(array $codpes): array
+    {
+        $this->conectar();
+        $hoje = now()->format('Ymd');
+        // nome do programa; sem nome atual em NOMECURSO, vale o da área
+        $nome = "coalesce((SELECT max(c.nomcur) FROM NOMECURSO c WHERE c.codcur = n.codcur AND c.dtafimcur IS NULL), n.nomare)";
+
+        $credenciamentos = DB::fetchAll("SELECT r.codpes, r.codare, r.nivare, {$nome} AS programa, n.nomare AS area,
+                convert(varchar(10), r.dtavalfim, 23) AS ate,
+                (SELECT year(min(p.dtavalini)) FROM R25CRECREDOC p WHERE p.codpes = r.codpes AND p.codare = r.codare) AS desde
+            FROM R25CRECREDOC r
+            JOIN NOMEAREA n ON n.codare = r.codare AND n.dtafimare IS NULL
+            WHERE r.dtavalini <= '{$hoje}' AND (r.dtavalfim IS NULL OR r.dtavalfim >= '{$hoje}')");
+        $porArea = [];
+        foreach ($credenciamentos as $l) {
+            $chave = $l['codpes'].'-'.$l['codare'];
+            $niveis = array_unique([...($porArea[$chave]['niveis'] ?? []), trim($l['nivare'])]);
+            $ate = max($porArea[$chave]['ate'] ?? '', (string) $l['ate']) ?: null;
+            $porArea[$chave] = ['niveis' => $niveis, 'ate' => $ate] + $l;
+        }
+        $saida = [];
+        foreach ($this->porDocente($porArea, $codpes, fn ($l) => [
+            'programa' => trim($l['programa']),
+            'area' => trim($l['area']),
+            // desde 2000, quem orienta doutorado orienta também mestrado
+            'nivel' => in_array('DO', $l['niveis'], true) ? 'Mestrado e doutorado' : 'Mestrado',
+            'desde' => (int) $l['desde'] ?: null,
+            'ate' => $l['ate'],
+        ], fn ($l) => mb_strtolower($l['programa'])) as $pessoa => $lista) {
+            $saida[$pessoa]['credenciamentos'] = $lista;
+        }
+
+        return $saida;
     }
 
     /** Separa as linhas dos docentes pedidos, no formato que vai para o banco e em ordem */

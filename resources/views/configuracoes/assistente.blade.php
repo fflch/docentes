@@ -20,6 +20,9 @@
   .assistente .sugestoes { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.5rem; }
   .assistente .sugestoes a { padding: .6rem 1.1rem; border-radius: 2rem; background: var(--fundo); color: var(--cor); font-weight: 500; }
   .assistente .sugestoes a:hover, .assistente .sugestoes a:focus { background: var(--cor); color: #fff; text-decoration: none; }
+  .assistente .pagina-livre { margin-bottom: 1.5rem; }
+  .assistente .pagina-livre label { font-weight: 500; }
+  .assistente .pagina-livre .form-control { flex: 1 1 16rem; max-width: 28rem; }
   .assistente .prontas { list-style: none; margin: 0 0 1.5rem; padding: 0; }
   .assistente .prontas li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--linha); overflow-wrap: anywhere; }
   .assistente .navega { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--linha); }
@@ -67,9 +70,9 @@
       @break
 
     @case ('prontas')
-      <h1>Quais páginas prontas você quer no menu?</h1>
-      <p class="explica">O conteúdo vem dos sistemas da USP e é atualizado sozinho todos os dias. As que você não marcar não aparecem no site.
-        @if ($inicial = $prontas[$site->inicial($prontas)] ?? null) A exceção é a sua página inicial, {{ $inicial['titulo'] }}: seu site abre com ela, qualquer que seja a resposta. @endif</p>
+      <h1>Quais páginas automáticas você quer no menu?</h1>
+      <p class="explica">O conteúdo vem dos sistemas da USP e do seu Lattes e é atualizado sozinho todos os dias. As que você não marcar ficam fora do menu,
+        mas continuam abrindo pelo endereço, se você quiser divulgá-lo. A posição no menu e os blocos laterais vêm nos próximos passos.</p>
       <form method="post" action="{{ route('configuracoes.prontas') }}">
         @csrf @method('put')
         <input type="hidden" name="passo" value="{{ $proximo }}">
@@ -90,8 +93,15 @@
         @foreach ($sugestoes as $titulo)
           <a href="{{ route('paginas.create', ['titulo' => $titulo, 'passo' => 'paginas']) }}">{{ $titulo }}</a>
         @endforeach
-        <a href="{{ route('paginas.create', ['passo' => 'paginas']) }}">Outro assunto</a>
       </div>
+      <form class="pagina-livre" method="get" action="{{ route('paginas.create') }}">
+        <input type="hidden" name="passo" value="paginas">
+        <label for="titulo-livre">Ou escreva o título que quiser:</label>
+        <div class="d-flex flex-wrap" style="gap: .5rem">
+          <input class="form-control" id="titulo-livre" name="titulo" maxlength="150" placeholder="Ex.: Grupo de estudos, Publicações, Contato">
+          <button class="btn btn-primary"><i class="fas fa-plus"></i> Criar página</button>
+        </div>
+      </form>
       @if ($paginas->isNotEmpty())
         <h2 class="h5">Suas páginas</h2>
         <ul class="prontas">
@@ -103,9 +113,26 @@
       @break
 
     @case ('menu')
-      <h1>Como fica o menu, e qual página abre primeiro?</h1>
-      <p class="explica">A página inicial é a que as pessoas veem ao entrar no seu site. Os blocos laterais aparecem ao lado do texto, em todas as páginas.</p>
+      <h1>Como fica o menu?</h1>
+      <p class="explica">Ponha no menu as suas páginas e as automáticas, na ordem que quiser. Uma página pode ficar dentro de outra, como subitem.</p>
       @include('configuracoes.menu', ['passo' => $proximo])
+      @break
+
+    @case ('blocos')
+      <h1>Quer algum bloco ao lado do texto?</h1>
+      <p class="explica">É opcional. Um bloco aparece ao lado do texto em todas as páginas do site: bom para contato, horários ou um resumo das suas disciplinas.</p>
+      @include('configuracoes.aba-blocos', ['passo' => $proximo])
+      @break
+
+    @case ('inicial')
+      <h1>Qual página abre primeiro?</h1>
+      <p class="explica">É a que as pessoas veem ao entrar no seu site. Pode ser qualquer uma, mesmo fora do menu.</p>
+      <form method="post" action="{{ route('configuracoes.menu') }}">
+        @csrf @method('put')
+        <input type="hidden" name="passo" value="{{ $proximo }}">
+        @include('configuracoes.pagina-inicial')
+        <button class="btn btn-primary">Salvar e continuar</button>
+      </form>
       @break
 
     @case ('pronto')
@@ -115,6 +142,12 @@
         <p>Seu nome aparece na lista de docentes, sem link. <a href="{{ route('assistente', 'ter-pagina') }}">Ativar minha página</a></p>
       @elseif ($site->endereco)
         <a class="btn btn-success btn-lg" href="{{ route('site', $site->endereco->slug) }}">Ver minha página</a>
+        <p class="mt-4 mb-2">Depois, tudo isto e um pouco mais fica nas abas de "Configurar meu site":</p>
+        <ul class="list-inline">
+          @foreach (['geral' => 'Geral', 'paginas' => 'Minhas páginas', 'arquivos' => 'Arquivos', 'automaticas' => 'Páginas automáticas', 'menu' => 'Menu', 'blocos' => 'Blocos laterais'] as $aba => $nome)
+            <li class="list-inline-item"><a href="{{ route('configuracoes') }}#aba-{{ $aba }}">{{ $nome }}</a></li>
+          @endforeach
+        </ul>
       @else
         <p class="alert alert-warning">Falta escolher um endereço para que ela possa ser acessada. <a href="{{ route('assistente', 'link') }}">Escolher o endereço</a></p>
       @endif

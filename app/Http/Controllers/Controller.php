@@ -6,14 +6,18 @@ use Illuminate\Http\RedirectResponse;
 
 abstract class Controller
 {
-    /** Depois de salvar: volta ao passo a passo, se o formulário veio dele ("passo"), ou às configurações */
-    protected function voltar(string $mensagem): RedirectResponse
+    /** Abas da tela de configurações (configuracoes/index.blade.php) */
+    const ABAS = ['geral', 'paginas', 'arquivos', 'automaticas', 'menu', 'blocos'];
+
+    /** Depois de salvar: volta ao passo a passo, se o formulário veio dele ("passo"), ou às configurações, na aba de onde veio ("aba") */
+    protected function voltar(string $mensagem, string $tipo = 'success'): RedirectResponse
     {
         $passo = request('passo');
+        $aba = request('aba');
         $destino = is_string($passo) && isset(AssistenteController::PASSOS[$passo])
             ? route('assistente', $passo)
-            : route('configuracoes');
+            : route('configuracoes').(in_array($aba, self::ABAS, true) ? '#aba-'.$aba : '');
 
-        return redirect($destino)->with('alert-success', $mensagem);
+        return redirect($destino)->with('alert-'.$tipo, $mensagem);
     }
 }

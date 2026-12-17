@@ -8,7 +8,7 @@ use SimpleXMLElement;
 class LattesXml
 {
     /** Aumente ao mudar o que é extraído: o próximo lattes:sync baixa de novo todos os currículos. */
-    const VERSAO = 2;
+    const VERSAO = 3; // 3: nuvens de palavras-chave e coautores, orientações em andamento estruturadas
 
     const FORMACAO = [
         'GRADUACAO' => 'Graduação',
@@ -71,7 +71,7 @@ class LattesXml
                 : array_sum(array_map('count', $producao[$e[0]] ?? [])), self::ESTATISTICAS),
             'premios' => $premios,
             'orcid' => preg_match('/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/', (string) $xml->{'DADOS-GERAIS'}['ORCID-ID'], $m) ? $m[0] : null,
-            'perfil' => ['versao' => self::VERSAO] + LattesProducao::perfil($xml),
+            'perfil' => ['versao' => self::VERSAO] + LattesProducao::perfil($xml) + ['nuvens' => LattesNuvens::extrair($xml), 'orientacoes' => LattesProducao::orientacoesEmAndamento($xml)],
             'producao' => $producao,
         ];
     }

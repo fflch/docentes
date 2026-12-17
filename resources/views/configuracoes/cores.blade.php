@@ -42,5 +42,6 @@
     estilo.setProperty('--fflch-blue-800', p.escura);
     estilo.setProperty('--fflch-blue-50', p.fundo);
     estilo.setProperty('--fflch-accent', p.destaque);
+    estilo.setProperty('--fflch-menu', p.cor + '12'); // como em partials/paleta: a cor quase transparente
   });
 </script>

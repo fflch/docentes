@@ -2,6 +2,7 @@
 <li class="{{ $subitem ? 'subitem' : '' }}" data-alvo="{{ $alvo }}">
   <input type="hidden" name="itens[{{ $n }}][alvo]" value="{{ $alvo }}" class="alvo">
   <input type="hidden" name="itens[{{ $n }}][subitem]" value="{{ $subitem ? 1 : 0 }}" class="nivel">
+  <span class="arrastar" title="Arraste para mudar a ordem; para a direita, vira subitem" aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
   <span class="botoes">
     <button type="button" class="btn btn-sm btn-light sobe" aria-label="Subir" title="Subir">&uarr;</button>
     <button type="button" class="btn btn-sm btn-light desce" aria-label="Descer" title="Descer">&darr;</button>

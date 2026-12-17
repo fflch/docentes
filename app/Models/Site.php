@@ -15,7 +15,7 @@ class Site extends Model
 
     protected function casts(): array
     {
-        return ['sem_pagina' => 'boolean'];
+        return ['sem_pagina' => 'boolean', 'blocos_prontos' => 'array'];
     }
 
     /** O site de um docente já nasce com todas as páginas prontas no menu */

@@ -68,7 +68,9 @@
   $pagina = ltrim(request()->getPathInfo(), '/'); // o tema usa <base>, que mudaria o destino de "#..."
   $pesquisa = ($lattes->perfil['linhas'] ?? []) || ($lattes->perfil['projetos'] ?? []);
   $series = App\Support\LattesSeries::montar($lattes->producao, now()->year);
-  $indice = array_merge($series ? ['Ao longo dos anos'] : [], $pesquisa ? ['Pesquisa'] : [], array_keys($lattes->producao ?? []));
+  $nuvens = $lattes->perfil['nuvens'] ?? []; // vazio nas cópias anteriores à versão 3 da extração
+  $temNuvens = ($nuvens['palavras'] ?? []) || ($nuvens['coautores'] ?? []);
+  $indice = array_merge($series ? ['Ao longo dos anos'] : [], $temNuvens ? ['Temas e coautorias'] : [], $pesquisa ? ['Pesquisa'] : [], array_keys($lattes->producao ?? []));
 @endphp
 <article class="lattes">
   <header>
@@ -168,6 +170,7 @@
   @endif
 
   @includeWhen($series, 'site.lattes-graficos')
+  @includeWhen($temNuvens, 'site.lattes-nuvens')
   @include('site.lattes-producao')
 </article>
 @endsection

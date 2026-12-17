@@ -25,6 +25,8 @@ class ConfiguracaoController extends Controller
             'paginas' => $site->paginas,
             'prontas' => PaginasProntas::disponiveis($site),
             'menuItens' => $site->menuItens()->with('pagina')->get(),
+            'imagens' => $site->imagens()->latest()->get(),
+            'arquivos' => $site->arquivos()->latest()->get(),
         ]);
     }
 
@@ -84,7 +86,10 @@ class ConfiguracaoController extends Controller
         return $this->voltar('Cores salvas.');
     }
 
-    /** Itens e subitens do menu, ordem das páginas, blocos laterais e qual página abre o site */
+    /**
+     * Itens e subitens do menu, ordem das páginas, blocos laterais e qual página abre o site.
+     * Cada aba manda só a parte dela: o que não veio no formulário fica como está.
+     */
     public function menu(Request $request)
     {
         $dados = $request->validate([
@@ -98,6 +103,10 @@ class ConfiguracaoController extends Controller
             'pagina_inicial' => ['nullable', 'string', 'regex:/^(pagina:\d+|\d+|[a-z]+)$/'],
             'lateral' => 'array',
             'lateral.*' => ['nullable', Rule::in(array_keys(Pagina::LATERAIS))],
+            // aba "Blocos laterais": páginas próprias e automáticas, na ordem em que aparecem
+            'blocos' => 'array|max:200',
+            'blocos.*.alvo' => ['required', 'regex:/^(pagina:\d+|[a-z]+)$/'],
+            'blocos.*.lado' => ['nullable', Rule::in(array_keys(Pagina::LATERAIS))],
         ], [
             'itens.*.titulo.required_if' => 'Dê um nome a cada título do menu.',
             'itens.*.titulo.max' => 'O nome de um item do menu pode ter no máximo 100 caracteres.',
@@ -111,13 +120,18 @@ class ConfiguracaoController extends Controller
                     'lateral' => $dados['lateral'][$id] ?? null,
                 ]);
             }
-            // só o número: formulário aberto antes de as páginas prontas poderem ser a inicial
-            $inicial = Str::after($dados['pagina_inicial'] ?? '', MenuItem::PAGINA.':');
-            $site->update([
-                // a busca parte do site da pessoa: página de outro site vira null
-                'pagina_inicial_id' => ctype_digit($inicial) ? $site->paginas()->find($inicial)?->id : null,
-                'pagina_inicial_pronta' => isset(PaginasProntas::TODAS[$inicial]) ? $inicial : null,
-            ]);
+            if (array_key_exists('blocos', $dados)) {
+                $this->gravarBlocos($site, $dados['blocos']);
+            }
+            if (request()->has('pagina_inicial')) {
+                // só o número: formulário aberto antes de as páginas prontas poderem ser a inicial
+                $inicial = Str::after($dados['pagina_inicial'] ?? '', MenuItem::PAGINA.':');
+                $site->update([
+                    // a busca parte do site da pessoa: página de outro site vira null
+                    'pagina_inicial_id' => ctype_digit($inicial) ? $site->paginas()->find($inicial)?->id : null,
+                    'pagina_inicial_pronta' => isset(PaginasProntas::TODAS[$inicial]) ? $inicial : null,
+                ]);
+            }
 
             // sem o campo, o formulário é de antes de o menu ter subitens: não mexe nele
             if ($dados['com_menu'] ?? false) {
@@ -125,7 +139,29 @@ class ConfiguracaoController extends Controller
             }
         });
 
-        return $this->voltar('Páginas e menu atualizados.');
+        return $this->voltar(match (request('aba')) {
+            'geral' => 'Página inicial salva.',
+            'blocos' => 'Blocos laterais salvos.',
+            'menu' => 'Menu salvo.',
+            default => 'Páginas e menu atualizados.',
+        });
+    }
+
+    /** Lado e ordem dos blocos. Páginas próprias ficam em paginas.lateral/ordem; as automáticas, em sites.blocos_prontos. */
+    private function gravarBlocos(Site $site, array $blocos): void
+    {
+        $paginas = $site->paginas()->pluck('id')->all();
+        $prontas = [];
+        foreach (array_values($blocos) as $posicao => $bloco) {
+            [$tipo, $id] = explode(':', $bloco['alvo']) + [1 => null];
+            $lado = $bloco['lado'] ?? null;
+            if ($tipo === MenuItem::PAGINA && in_array((int) $id, $paginas, true)) {
+                $site->paginas()->whereKey($id)->update(['ordem' => $posicao + 1, 'lateral' => $lado]);
+            } elseif (isset(PaginasProntas::TODAS[$tipo]) && $lado) {
+                $prontas[] = ['tipo' => $tipo, 'lado' => $lado, 'ordem' => $posicao + 1];
+            }
+        }
+        $site->update(['blocos_prontos' => $prontas ?: null]);
     }
 
     /** Refaz o menu na ordem recebida. Um subitem fica dentro do último item que veio antes dele. */

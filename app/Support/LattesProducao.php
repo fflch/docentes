@@ -154,6 +154,38 @@ class LattesProducao
         ];
     }
 
+    /**
+     * Orientações em andamento declaradas no Lattes, para completar as do replicado da FFLCH, que não tem
+     * as de programas de outras unidades (PROCAM, IEA...). Só os tipos que a página de orientações mostra.
+     */
+    public static function orientacoesEmAndamento(SimpleXMLElement $xml): array
+    {
+        $tipos = ['POS-DOUTORADO' => 'Pós-doutorado', 'DOUTORADO' => 'Doutorado', 'MESTRADO' => 'Mestrado', 'INICIACAO-CIENTIFICA' => 'Iniciação científica'];
+        $lista = [];
+        foreach ($tipos as $tag => $tipo) {
+            foreach ($xml->xpath("//ORIENTACAO-EM-ANDAMENTO-DE-{$tag}") as $no) {
+                $b = $no->{"DADOS-BASICOS-DA-ORIENTACAO-EM-ANDAMENTO-DE-{$tag}"};
+                $d = $no->{"DETALHAMENTO-DA-ORIENTACAO-EM-ANDAMENTO-DE-{$tag}"};
+                $nome = self::texto($d['NOME-DO-ORIENTANDO']);
+                if ($nome === '') {
+                    continue;
+                }
+                $curso = self::texto($d['NOME-CURSO']);
+                $lista[] = [
+                    'tipo' => $tipo,
+                    'nome' => $nome,
+                    'titulo' => self::pontuacao(self::texto($b['TITULO-DO-TRABALHO'])),
+                    // "CIÊNCIA AMBIENTAL" => "Ciência ambiental"
+                    'curso' => preg_match('/\p{Ll}/u', $curso) ? $curso : Str::ucfirst(mb_strtolower($curso)),
+                    'coorientacao' => (string) $d['TIPO-DE-ORIENTACAO'] === 'CO_ORIENTADOR',
+                    'ano' => self::texto($b['ANO']),
+                ];
+            }
+        }
+
+        return $lista;
+    }
+
     /** O texto do Lattes vem com entidades HTML codificadas duas vezes (&amp;quot;) e com aspas e travessões do Windows estragados */
     public static function texto(mixed $valor): string
     {

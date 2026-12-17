@@ -88,4 +88,30 @@ class LattesXmlTest extends TestCase
             $this->assertSame($saida, $l['producao']['Publicações']['Livros'][0]['titulo']);
         }
     }
+
+    public function test_nuvens_contam_palavras_e_coautores_sem_o_proprio_docente(): void
+    {
+        $artigo = fn (string $palavras, string $autores) => '<ARTIGO-PUBLICADO><DADOS-BASICOS-DO-ARTIGO TITULO-DO-ARTIGO="A" ANO-DO-ARTIGO="2020"/>'
+            .$autores.'<PALAVRAS-CHAVE '.$palavras.'/></ARTIGO-PUBLICADO>';
+        $eu = '<AUTORES NOME-COMPLETO-DO-AUTOR="Fulana de Tal" NOME-PARA-CITACAO="TAL, F." NRO-ID-CNPQ="1111111111111111"/>';
+        $xml = simplexml_load_string('<CURRICULO-VITAE NUMERO-IDENTIFICADOR="1111111111111111"><DADOS-GERAIS NOME-COMPLETO="Fulana de Tal" NOME-EM-CITACOES-BIBLIOGRAFICAS="TAL, F.;Tal, Fulana"/><PRODUCAO-BIBLIOGRAFICA>'
+            .$artigo('PALAVRA-CHAVE-1="Política Linguística" PALAVRA-CHAVE-2="Wajãpi"', $eu.'<AUTORES NOME-COMPLETO-DO-AUTOR="Beltrano Souza" NRO-ID-CNPQ="2222222222222222"/>')
+            .$artigo('PALAVRA-CHAVE-1="política linguística."', $eu.'<AUTORES NOME-COMPLETO-DO-AUTOR="Souza, Beltrano"/><AUTORES NOME-COMPLETO-DO-AUTOR="et al."/>')
+            .$artigo('PALAVRA-CHAVE-1="POLÍTICA LINGUÍSTICA"', '<AUTORES NOME-COMPLETO-DO-AUTOR="Fulana Tal" NOME-PARA-CITACAO="Tal, Fulana"/>')
+            .'</PRODUCAO-BIBLIOGRAFICA><DADOS-COMPLEMENTARES><PARTICIPACAO-EM-BANCA-DE-MESTRADO><PALAVRAS-CHAVE PALAVRA-CHAVE-1="Banca"/></PARTICIPACAO-EM-BANCA-DE-MESTRADO></DADOS-COMPLEMENTARES></CURRICULO-VITAE>');
+
+        $nuvens = LattesXml::extrair($xml)['perfil']['nuvens'];
+
+        $this->assertSame([['texto' => 'Política Linguística', 'n' => 3], ['texto' => 'Wajãpi', 'n' => 1]], $nuvens['palavras']);
+        $this->assertSame([['nome' => 'Beltrano Souza', 'id' => '2222222222222222', 'n' => 2]], $nuvens['coautores']);
+    }
+
+    public function test_orientacoes_em_andamento_estruturadas(): void
+    {
+        $l = $this->extrair('<ORIENTACAO-EM-ANDAMENTO-DE-DOUTORADO><DADOS-BASICOS-DA-ORIENTACAO-EM-ANDAMENTO-DE-DOUTORADO TITULO-DO-TRABALHO="Água" ANO="2025"/>'
+            .'<DETALHAMENTO-DA-ORIENTACAO-EM-ANDAMENTO-DE-DOUTORADO TIPO-DE-ORIENTACAO="CO_ORIENTADOR" NOME-DO-ORIENTANDO="Beltrana" NOME-CURSO="CIÊNCIA AMBIENTAL"/></ORIENTACAO-EM-ANDAMENTO-DE-DOUTORADO>');
+
+        $this->assertSame([['tipo' => 'Doutorado', 'nome' => 'Beltrana', 'titulo' => 'Água', 'curso' => 'Ciência ambiental', 'coorientacao' => true, 'ano' => '2025']],
+            $l['perfil']['orientacoes']);
+    }
 }

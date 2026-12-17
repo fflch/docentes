@@ -13,14 +13,17 @@ use Illuminate\Support\Facades\DB;
  */
 class AssistenteController extends Controller
 {
+    // na ordem das abas da tela completa: geral (ter página, foto, cores, link), páginas, automáticas, menu, blocos e, por fim, a inicial
     const PASSOS = [
         'ter-pagina' => 'Ter página',
         'foto' => 'Foto',
         'cores' => 'Cores',
         'link' => 'Link',
-        'prontas' => 'Páginas prontas',
-        'paginas' => 'Páginas',
+        'paginas' => 'Suas páginas',
+        'prontas' => 'Páginas automáticas',
         'menu' => 'Menu',
+        'blocos' => 'Blocos laterais',
+        'inicial' => 'Página inicial',
         'pronto' => 'Pronto',
     ];
 
@@ -78,7 +81,7 @@ class AssistenteController extends Controller
             unset($passos['prontas']);
         }
         if (! $prontas && $site->paginas->isEmpty()) {
-            unset($passos['menu']); // não há o que ordenar
+            unset($passos['menu'], $passos['blocos'], $passos['inicial']); // não há o que ordenar nem escolher
         }
 
         return $passos;
