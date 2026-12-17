@@ -1,7 +1,6 @@
 @php
   $concluidas = $atividades->orientacoes_concluidas ?? [];
   $andamento = App\Support\OrientacoesLattes::todas($atividades, $lattes);
-  $doLattes = collect($andamento)->flatten(1)->contains('lattes', true);
 @endphp
 @extends('site.pronta', ['titulo' => $concluidas ? 'Orientações' : 'Orientações em andamento', 'vazia' => ! $andamento && ! $concluidas, 'mensagem' => 'Nenhuma orientação em andamento no momento.'])
 
@@ -25,10 +24,6 @@
     </ul>
   </section>
 @endforeach
-@if ($doLattes)
-  <p class="suave nota-fonte">As marcadas com <span class="fonte">Lattes</span> vêm do Currículo Lattes: são de programas e unidades
-    fora da FFLCH, que os sistemas da Faculdade não alcançam.</p>
-@endif
 
 @if ($concluidas)
   <section>

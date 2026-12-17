@@ -20,7 +20,6 @@
   .pronta h3 { font-size: 1.1rem; font-weight: 700; margin: 1.25rem 0 .25rem; color: var(--cor); }
   /* o que já terminou: uma linha por item, para caber muita coisa */
   .pronta .fonte { display: inline-block; margin-left: .35rem; padding: 0 .45rem; border-radius: .6rem; border: 1px solid var(--linha); font-size: .72rem; font-weight: 600; letter-spacing: .03em; color: var(--suave); vertical-align: .1em; }
-  .pronta .nota-fonte { font-size: .875rem; margin: 1rem 0 2rem; }
   .pronta .historico { overflow-x: auto; }
   .pronta .historico table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   .pronta .historico th { text-align: left; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); border-bottom: 2px solid var(--linha); padding: .4rem .75rem .4rem 0; }

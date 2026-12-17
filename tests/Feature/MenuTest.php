@@ -322,7 +322,8 @@ class MenuTest extends TestCase
             ]]]);
 
         $this->get('/fulana/orientacoes-em-andamento')->assertOk()
-            ->assertSeeInOrder(['Doutorado', 'Henrique Barbosa', 'Lattes', 'Ciência ambiental', 'Mestrado', 'Aluna', 'Pós-doutorado', 'Cássia Peguim', 'Água no IEA', 'vêm do Currículo Lattes'])
+            ->assertSeeInOrder(['Doutorado', 'Henrique Barbosa', 'Lattes', 'Ciência ambiental', 'Mestrado', 'Aluna', 'Pós-doutorado', 'Cássia Peguim', 'Água no IEA'])
+            ->assertDontSee('vêm do Currículo Lattes')
             ->assertDontSee('Esquecido');
         $this->assertSame(1, substr_count($this->get('/fulana/orientacoes-em-andamento')->getContent(), 'Aluna'));
     }
