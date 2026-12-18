@@ -147,6 +147,31 @@ class ConfiguracaoController extends Controller
         });
     }
 
+    /**
+     * O que cada página automática mostra e em que ordem (sites.secoes_prontas). Só mexe nas páginas que vieram no formulário;
+     * uma página que voltou ao padrão sai da lista, para acompanhar os blocos que o sistema ganhar depois.
+     */
+    public function secoes(Request $request)
+    {
+        $dados = $request->validate([
+            'secoes' => 'array',
+            'secoes.*.ordem' => 'array|max:50',
+            'secoes.*.ordem.*' => 'string|max:50',
+            'secoes.*.mostrar' => 'array|max:50',
+            'secoes.*.mostrar.*' => 'string|max:50',
+        ]);
+        $site = $request->user()->site();
+        $escolhas = $site->secoes_prontas ?? [];
+        foreach ($dados['secoes'] ?? [] as $tipo => $escolha) {
+            if (isset(PaginasProntas::TODAS[$tipo]) && ($escolha['ordem'] ?? [])) {
+                $escolhas[$tipo] = PaginasProntas::escolha($tipo, $escolha['ordem'], $escolha['mostrar'] ?? []);
+            }
+        }
+        $site->update(['secoes_prontas' => array_filter($escolhas) ?: null]);
+
+        return $this->voltar('O conteúdo das páginas automáticas foi salvo.');
+    }
+
     /** Lado e ordem dos blocos. Páginas próprias ficam em paginas.lateral/ordem; as automáticas, em sites.blocos_prontos. */
     private function gravarBlocos(Site $site, array $blocos): void
     {

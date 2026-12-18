@@ -15,7 +15,7 @@ class Site extends Model
 
     protected function casts(): array
     {
-        return ['sem_pagina' => 'boolean', 'blocos_prontos' => 'array'];
+        return ['sem_pagina' => 'boolean', 'blocos_prontos' => 'array', 'secoes_prontas' => 'array'];
     }
 
     /** O site de um docente já nasce com todas as páginas prontas no menu */
@@ -97,6 +97,12 @@ class Site extends Model
         }
 
         return isset($prontas[$this->pagina_inicial_pronta]) ? $this->pagina_inicial_pronta : (isset($prontas['lattes']) ? 'lattes' : null);
+    }
+
+    /** Blocos que uma página automática mostra, na ordem escolhida pela pessoa (PaginasProntas::secoes) */
+    public function secoes(string $tipo): array
+    {
+        return PaginasProntas::secoes($tipo, $this->secoes_prontas);
     }
 
     public function imagens(): HasMany

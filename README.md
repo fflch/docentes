@@ -83,6 +83,13 @@ Páginas automáticas, Menu e Blocos laterais. Cada aba grava só a parte dela. 
 mesma ordem e usa as mesmas telas.
 
 - Páginas automáticas com dados abrem pelo endereço mesmo fora do menu.
+- Cada página automática é feita de blocos (`App\Support\PaginasProntas::SECOES`; no Lattes, também um bloco por grupo de
+  `LattesProducao::TIPOS`). Na aba Páginas automáticas (coluna Conteúdo, que abre uma janela por página) e no passo "O que mostrar", a pessoa desmarca os que não quer e muda a ordem.
+  Fica em `sites.secoes_prontas`, por página: `{"lattes": {"ordem": [...], "ocultas": ["projetos"]}}`. Sem escolha (null, ou a página
+  ausente), mostra tudo na ordem padrão: os sites que já existiam não mudam. Quem volta ao padrão sai da lista. Um bloco novo em `SECOES`
+  aparece para todos; para quem mudou a ordem, no fim da página.
+- No Lattes, resumo, prêmios e formação vizinhos continuam lado a lado, e linhas e projetos vizinhos ficam sob "Pesquisa". Os números do
+  topo e os atalhos acompanham os blocos escondidos. O resumo da página num bloco lateral não muda.
 - Blocos laterais podem ser páginas próprias (`paginas.lateral` e `paginas.ordem`) ou automáticas (`sites.blocos_prontos`, com a ordem
   na mesma sequência). A automática aparece no bloco como um resumo, com link para a página inteira.
 - Imagens e arquivos não têm ligação com as páginas no banco: a aba Arquivos acha onde cada um é usado pelo endereço no texto. Só é
@@ -148,7 +155,7 @@ No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes 
 - O endereço padrão é o que vem antes do `@usp.br`: `fulano@usp.br` fica em `/fulano`. Quem não tem e-mail @usp.br no
   replicado não tem endereço padrão e precisa escolher um link nas configurações.
 - O botão verde "Configurar minha página" abre um passo a passo em `/configuracoes/passo-a-passo`, com uma pergunta por tela: ter ou não uma página, foto, cores, link,
-  páginas prontas, páginas e menu. O botão fica em todas as telas de quem está logado,
+  páginas, páginas prontas, o que cada uma mostra, menu, blocos laterais e página inicial. O botão fica em todas as telas de quem está logado,
   para refazer o passo a passo inteiro ou rever só um item.
 - A engrenagem do menu leva a `/configuracoes`, com tudo em uma tela só. Nos dois, cada pessoa administra só o próprio site:
   - **Ter uma página**: quem não quer pode desativá-la. O site inteiro sai do ar e o nome continua na home, sem link. Nada é apagado, e a
@@ -163,8 +170,10 @@ No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes 
     Os formatos aceitos estão em `ArquivoController::EXTENSOES`.
   - **Menu**: itens e subitens (dois níveis), em qualquer ordem. Um item pode ter nome diferente do título da página, e há títulos sem
     página, só para agrupar subitens. Uma página com subitens aparece como a primeira da lista que se abre.
-  - **Páginas prontas**: Lattes, Orientações em andamento, Disciplinas e Cursos de extensão. O conteúdo é automático. Todas
-    já vêm no menu; a pessoa pode mudar a posição de cada uma ou tirá-la. Fora do menu, a página só abre se for a inicial. Ficam em `App\Support\PaginasProntas`.
+  - **Páginas prontas**: Lattes, Orientações em andamento, Disciplinas, Cursos de extensão e Pós-graduação. O conteúdo é automático. Todas
+    já vêm no menu; a pessoa pode mudar a posição de cada uma ou tirá-la. Fora do menu, a página continua abrindo pelo endereço. Ficam em `App\Support\PaginasProntas`.
+  - **O que cada página pronta mostra**: por padrão, tudo. A pessoa pode esconder blocos (os projetos do Lattes, as disciplinas de outros
+    semestres...) e mudar a ordem deles, na aba Páginas automáticas ou no passo "O que mostrar".
   - **Blocos laterais**: uma página também pode aparecer à esquerda ou à direita do texto, em todo o site. No celular, vai para baixo do texto.
   - **Página inicial**: qual página abre em `/fulano`: qualquer uma, própria ou pronta, mesmo fora do menu. O padrão é o Lattes; quem não tem
     Lattes no replicado aparece só com nome, função e departamento.

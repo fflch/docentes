@@ -434,7 +434,7 @@ class MenuTest extends TestCase
     {
         $contato = $this->pagina('Contato', 'contato');
         $this->actingAs($this->user);
-        $passos = ['ter-pagina', 'foto', 'cores', 'link', 'paginas', 'prontas', 'menu', 'blocos', 'inicial', 'pronto'];
+        $passos = ['ter-pagina', 'foto', 'cores', 'link', 'paginas', 'prontas', 'conteudo', 'menu', 'blocos', 'inicial', 'pronto'];
         foreach ($passos as $n => $passo) {
             $this->get('/configuracoes/passo-a-passo/'.$passo)->assertOk()->assertSee('Passo '.($n + 1).' de '.count($passos));
         }

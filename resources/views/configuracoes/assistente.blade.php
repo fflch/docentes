@@ -86,6 +86,13 @@
       </form>
       @break
 
+    @case ('conteudo')
+      <h1>O que cada página automática mostra?</h1>
+      <p class="explica">Por padrão, cada página mostra tudo o que vem da USP e do seu Lattes. Se não quiser algum bloco, como os projetos no Lattes,
+        é só desmarcar. Também dá para mudar a ordem. Pode deixar como está e voltar aqui quando quiser.</p>
+      @include('configuracoes.secoes-prontas', ['passo' => $proximo])
+      @break
+
     @case ('paginas')
       <h1>{{ $paginas->isEmpty() ? 'Quer criar uma página?' : 'Quer criar mais uma página?' }}</h1>
       <p class="explica">Escolha um assunto para começar. Na página você pode colocar texto, imagens e arquivos, e o título pode ser mudado.</p>
