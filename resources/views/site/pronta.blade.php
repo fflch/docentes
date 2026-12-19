@@ -28,6 +28,21 @@
   .pronta .historico .numero { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--cor); font-weight: 600; }
   .pronta .historico .tipo { white-space: nowrap; color: var(--suave); }
   .pronta .historico td a { text-decoration: underline; }
+  /* no celular, cada linha vira um item como os da lista: o que não tem classe (nome, título) ocupa a linha toda;
+     ano, tipo e período vão juntos numa linha menor, separados por "·". data-rotulo diz o que é um número solto ("8 vezes"). */
+  @media (max-width: 575px) {
+    .pronta .historico { overflow-x: visible; }
+    .pronta .historico table, .pronta .historico tbody { display: block; }
+    .pronta .historico thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .pronta .historico tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .35rem; padding: .7rem 0; border-bottom: 1px solid var(--linha); }
+    .pronta .historico td { display: block; padding: 0; border: 0; }
+    .pronta .historico td:not([class]) { flex-basis: 100%; }
+    .pronta .historico td.tipo, .pronta .historico td.numero { font-size: .9rem; white-space: normal; }
+    .pronta .historico td.numero:first-child { flex-basis: 100%; font-size: .85rem; }
+    .pronta .historico td.tipo br { display: none; }
+    .pronta .historico td:is(.tipo, .numero) + td:is(.tipo, .numero)::before { content: "· "; color: var(--suave); font-weight: 400; }
+    .pronta .historico td[data-rotulo]::after { content: " " attr(data-rotulo); color: var(--suave); font-weight: 400; }
+  }
 </style>
 @endsection
 

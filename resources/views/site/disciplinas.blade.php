@@ -60,7 +60,7 @@
               <tr>
                 <td><a target="_blank" rel="noopener" href="{{ $link($d['nivel'], $d['codigo']) }}">{{ $d['codigo'] }}</a> {{ $d['nome'] }}</td>
                 <td class="tipo">{{ $d['nivel'] === 'graduacao' ? 'Graduação' : 'Pós' }}</td>
-                <td class="numero">{{ count($d['periodos']) }}</td>
+                <td class="numero" data-rotulo="{{ count($d['periodos']) === 1 ? 'vez' : 'vezes' }}">{{ count($d['periodos']) }}</td>
                 <td class="tipo" title="{{ implode(', ', $d['periodos']) }}">{{ $primeiro === $ultimo ? $primeiro : $primeiro.' a '.$ultimo }}</td>
               </tr>
             @endforeach
