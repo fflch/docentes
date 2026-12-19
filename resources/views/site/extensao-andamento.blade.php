@@ -1,9 +1,9 @@
-{{-- Cursos de extensão em andamento. Recebe $andamento e $data. --}}
+{{-- Cursos de extensão em andamento. Recebe $andamento, $data e $nome (o nome com o link para o Apolo). --}}
 @if ($andamento)
   <ul>
     @foreach ($andamento as $c)
       <li>
-        <strong>{{ $c['nome'] }}</strong>
+        <strong>{{ $nome($c) }}</strong>
         <span class="suave">
           {{ implode(' · ', array_filter([
               $c['modalidade'],

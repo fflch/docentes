@@ -156,11 +156,15 @@ class ReplicadoAtividades extends ReplicadoDocentes
             LEFT JOIN MODALIDCURSOCEU m ON m.codmdlceu = c.codmdlceu';
         $mesmaEdicao = 'x.codund = e.codund AND x.codcurceu = e.codcurceu AND x.codedicurceu = e.codedicurceu AND x.numseqofeedi = e.numseqofeedi';
 
+        // codofeatvceu é o cod_oferecimentoatv da página da atividade no Apolo (Atividades::linkApolo).
+        // Quem coordena não está ligado a um oferecimento: vale o primeiro da edição.
+        $primeiraAtividade = '(SELECT min(o.codofeatvceu) FROM OFERECIMENTOATIVIDADECEU o WHERE '.str_replace('x.', 'o.', $mesmaEdicao).') AS codofeatvceu';
+
         // papéis 1 e 2 de PAPELRESPONSAVELCEU; os outros são de quem assina certificados
         $linhas = array_merge(
-            DB::fetchAll("SELECT DISTINCT x.codpes, {$campos}, CASE WHEN x.codpaprsp = 1 THEN 'Coordenação' ELSE 'Vice-coordenação' END AS papel
+            DB::fetchAll("SELECT DISTINCT x.codpes, {$campos}, {$primeiraAtividade}, CASE WHEN x.codpaprsp = 1 THEN 'Coordenação' ELSE 'Vice-coordenação' END AS papel
                 {$edicoes} JOIN RESPONSAVELEDICAOCEU x ON {$mesmaEdicao} WHERE {$condicao} AND x.codpaprsp IN (1, 2)"),
-            DB::fetchAll("SELECT DISTINCT n.codpes, {$campos}, 'Docente' AS papel
+            DB::fetchAll("SELECT DISTINCT n.codpes, {$campos}, x.codofeatvceu, 'Docente' AS papel
                 {$edicoes} JOIN OFERECIMENTOATIVIDADECEU x ON {$mesmaEdicao}
                 JOIN MINISTRANTECEU n ON n.codofeatvceu = x.codofeatvceu WHERE {$condicao}"),
         );
@@ -169,6 +173,8 @@ class ReplicadoAtividades extends ReplicadoDocentes
             $chave = $l['codpes'].'-'.$l['codcurceu'].'-'.$l['codedicurceu'];
             $cursos[$chave] ??= $l + ['papeis' => []];
             $cursos[$chave]['papeis'][] = $l['papel'];
+            // mais de um oferecimento na edição: o link vai para o de menor código
+            $cursos[$chave]['codofeatvceu'] = min(array_filter([$cursos[$chave]['codofeatvceu'] ?? null, $l['codofeatvceu'] ?? null]) ?: [null]);
         }
 
         return $this->porDocente($cursos, $codpes, fn ($l) => [
@@ -178,6 +184,7 @@ class ReplicadoAtividades extends ReplicadoDocentes
             'papeis' => array_values(array_unique($l['papeis'])),
             'inicio' => $l['inicio'],
             'fim' => $l['fim'],
+            'atividade' => (int) ($l['codofeatvceu'] ?? 0) ?: null, // cod_oferecimentoatv do Apolo
         ], $ordem);
     }
 

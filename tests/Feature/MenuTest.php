@@ -308,6 +308,21 @@ class MenuTest extends TestCase
             ->assertSeeInOrder(['Nenhum curso de extensão em andamento no momento.', 'Concluídos', '2025', 'Curso de Verão', 'Coordenação']);
     }
 
+    public function test_nome_do_curso_de_extensao_leva_ao_apolo(): void
+    {
+        $this->salvarMenu([['alvo' => 'extensao']]);
+        $curso = fn ($nome, $atividade) => ['nome' => $nome, 'modalidade' => 'Difusão', 'a_distancia' => false, 'papeis' => ['Docente'],
+            'inicio' => '2025-02-03', 'fim' => '2099-02-12'] + ($atividade ? ['atividade' => $atividade] : []);
+        Atividades::sole()->update([
+            'extensao' => [$curso('Catalão III', 151314)],
+            'extensao_concluida' => [$curso('Curso antigo', 96487), $curso('Sem código', null)], // gravado antes do código: só o nome
+        ]);
+        $apolo = fn ($codigo, $nome) => '<a href="https://uspdigital.usp.br/apolo/apoObterAtividade?cod_oferecimentoatv='.$codigo.'" target="_blank" rel="noopener">'.$nome.'</a>';
+
+        $this->get('/fulana/cursos-de-extensao-ativos')->assertOk()
+            ->assertSeeInOrder([$apolo(151314, 'Catalão III'), 'Concluídos', $apolo(96487, 'Curso antigo'), '<td>Sem código</td>'], false);
+    }
+
     public function test_orientacoes_de_fora_da_fflch_vem_do_lattes(): void
     {
         $this->salvarMenu([['alvo' => 'orientacoes']]);

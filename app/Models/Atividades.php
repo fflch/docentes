@@ -11,6 +11,13 @@ class Atividades extends Model
 
     protected $guarded = ['id'];
 
+    /** Página pública da atividade de extensão no Apolo; null nos cursos gravados antes do código (até o próximo atividades:sync) */
+    public static function linkApolo(array $curso): ?string
+    {
+        return empty($curso['atividade']) ? null
+            : 'https://uspdigital.usp.br/apolo/apoObterAtividade?cod_oferecimentoatv='.(int) $curso['atividade'];
+    }
+
     protected function casts(): array
     {
         return [

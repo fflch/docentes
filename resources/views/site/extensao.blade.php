@@ -8,7 +8,13 @@
 @extends('site.pronta', ['titulo' => 'Cursos de extensão', 'vazia' => ! $andamento && ! $concluidos, 'mensagem' => 'Nenhum curso de extensão em andamento no momento.'])
 
 @section('lista')
-@php $data = fn ($d) => Illuminate\Support\Carbon::parse($d)->format('d/m/Y'); @endphp
+@php
+  $data = fn ($d) => Illuminate\Support\Carbon::parse($d)->format('d/m/Y');
+  // nome do curso com link para a página da atividade no Apolo, quando o código já foi copiado
+  $nome = fn ($c) => ($url = App\Models\Atividades::linkApolo($c))
+      ? new Illuminate\Support\HtmlString('<a href="'.e($url).'" target="_blank" rel="noopener">'.e($c['nome']).'</a>')
+      : $c['nome'];
+@endphp
 @foreach ($secoes as $secao)
   @if ($secao === 'andamento')
     @php $fechado = in_array('andamento', $fechadas, true); @endphp
@@ -32,7 +38,7 @@
             @foreach ($concluidos as $c)
               <tr>
                 <td class="numero" title="de {{ $data($c['inicio']) }} a {{ $data($c['fim']) }}">{{ substr($c['fim'], 0, 4) }}</td>
-                <td>{{ $c['nome'] }}</td>
+                <td>{{ $nome($c) }}</td>
                 <td class="tipo">{{ implode(', ', array_filter([$c['modalidade'], $c['a_distancia'] ? 'a distância' : 'presencial'])) }}</td>
                 <td class="tipo">{{ implode(' e ', $c['papeis']) }}</td>
               </tr>
