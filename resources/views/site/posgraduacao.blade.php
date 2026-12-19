@@ -1,6 +1,7 @@
 @php
-  // só os blocos que a pessoa quer mostrar, na ordem dela (PaginasProntas::SECOES)
+  // só os blocos que a pessoa quer mostrar, na ordem dela (PaginasProntas::SECOES); os fechados vêm só com o título
   $secoes = $secoes ?? App\Support\PaginasProntas::secoes('posgraduacao', null);
+  $fechadas ??= [];
   $credenciamentos = in_array('programas', $secoes, true) ? $atividades->programas['credenciamentos'] ?? [] : [];
   // linhas de pesquisa: o replicado só tem as dos programas, não as de cada docente; as da pessoa estão no Lattes
   $linhas = in_array('linhas', $secoes, true) ? $lattes?->perfil['linhas'] ?? [] : [];
@@ -10,8 +11,7 @@
 @section('lista')
 @foreach ($secoes as $secao)
   @if ($secao === 'programas' && $credenciamentos)
-    <section>
-      <h2>Programas em que orienta</h2>
+    <x-bloco titulo="Programas em que orienta" :fechado="in_array('programas', $fechadas, true)" :total="count($credenciamentos)">
       <ul>
         @foreach ($credenciamentos as $p)
           <li>
@@ -26,10 +26,9 @@
           </li>
         @endforeach
       </ul>
-    </section>
+    </x-bloco>
   @elseif ($secao === 'linhas' && $linhas)
-    <section>
-      <h2>Linhas de pesquisa</h2>
+    <x-bloco titulo="Linhas de pesquisa" :fechado="in_array('linhas', $fechadas, true)" :total="count($linhas)">
       <ul>
         @foreach ($linhas as $l)
           <li>
@@ -39,7 +38,7 @@
         @endforeach
       </ul>
       <p class="suave mt-2">Do Currículo Lattes{{ $lattes->atualizado_em ? ', atualizado em '.$lattes->atualizado_em->format('d/m/Y') : '' }}.</p>
-    </section>
+    </x-bloco>
   @endif
 @endforeach
 @endsection

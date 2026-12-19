@@ -100,7 +100,7 @@ class SecoesProntasTest extends TestCase
     public function test_voltar_ao_padrao_limpa_a_escolha(): void
     {
         $this->salvar(['lattes' => $this->tudoMenos('lattes', ['projetos']), 'orientacoes' => $this->tudoMenos('orientacoes', ['concluidas'])]);
-        $this->get('/fulana/orientacoes-em-andamento')->assertSee('Orientações em andamento')->assertDontSee('Aluno Antigo');
+        $this->get('/fulana/orientacoes-em-andamento')->assertSee('Orientações')->assertDontSee('Aluno Antigo');
 
         // só mexe na página que veio no formulário
         $this->salvar(['lattes' => $this->tudoMenos('lattes', [])]);
@@ -139,5 +139,39 @@ class SecoesProntasTest extends TestCase
         $this->salvar(['lattes' => $this->tudoMenos('lattes', ['projetos'])], ['passo' => 'menu'])->assertRedirect(route('assistente', 'menu'));
         $this->get('/configuracoes/passo-a-passo/conteudo')->assertSee('14 de 15 blocos');
         $this->get('/configuracoes')->assertSee('14 de 15 blocos');
+    }
+
+    public function test_blocos_fechados_vem_so_com_o_titulo(): void
+    {
+        $orientacoes = $this->tudoMenos('orientacoes', []) + ['estado' => ['andamento' => 'aberto', 'concluidas' => 'fechado']];
+        $this->salvar(['orientacoes' => $orientacoes]);
+
+        $this->assertSame(['orientacoes' => ['fechadas' => ['concluidas']]], $this->site->fresh()->secoes_prontas);
+        $this->get('/fulana/orientacoes-em-andamento')->assertOk()
+            ->assertSeeInOrder(['<h1>Orientações</h1>', '<section', 'Em andamento', 'Aluna Um', '<details class="recolhe">', 'Concluídas', '<span class="total">1</span>', 'Aluno Antigo'], false);
+        $this->actingAs($this->user)->get('/configuracoes')->assertSee('Tudo, 1 fechado')
+            ->assertSee('id="secao-orientacoes-concluidas-fechado" name="secoes[orientacoes][estado][concluidas]" value="fechado" checked', false);
+    }
+
+    public function test_lattes_fechado(): void
+    {
+        $estado = array_fill_keys(array_keys(PaginasProntas::secoesDe('lattes')), 'fechado');
+        $this->salvar(['lattes' => $this->tudoMenos('lattes', []) + ['estado' => ['bancas' => 'aberto', 'inventada' => 'fechado'] + $estado]]);
+
+        // números e atalhos não fecham; nos grupos da produção ficam os títulos das listas, todas fechadas
+        $fechadas = $this->site->fresh()->secoes_prontas['lattes']['fechadas'];
+        $this->assertNotContains('numeros', $fechadas);
+        $this->assertNotContains('bancas', $fechadas);
+        $this->assertContains('publicacoes', $fechadas);
+        $this->get('/fulana/lattes')->assertOk()
+            ->assertSee('class="numeros"', false)
+            ->assertSeeInOrder(['<details class="recolhe">', 'Resumo', 'Meu resumo'], false)
+            ->assertSee('<details class="lista" id="publicacoes-artigos-em-periodicos" >', false)
+            ->assertSee('<details class="lista" id="bancas-mestrado"  open >', false)
+            ->assertDontSee('<details class="lista"  open >', false); // linhas e projetos fechados
+        $this->actingAs($this->user)->get('/configuracoes')->assertSee('Tudo, 12 fechados');
+
+        $this->salvar(['lattes' => $this->tudoMenos('lattes', []) + ['estado' => $estado]]);
+        $this->get('/configuracoes')->assertSee('Tudo fechado');
     }
 }

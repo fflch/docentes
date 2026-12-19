@@ -1,8 +1,9 @@
-{{-- Um grupo da produção (publicações, eventos, orientações...). Cada lista abre e fecha; a primeira já vem aberta. Recebe $grupo e $tipos. --}}
+{{-- Um grupo da produção (publicações, eventos, orientações...). Cada lista abre e fecha; a primeira já vem aberta, menos se o bloco
+     vier fechado ($fechado): aí só os títulos das listas. Recebe $grupo, $tipos e $fechado. --}}
 <section id="{{ Str::slug($grupo) }}">
   <h2>{{ $grupo }}</h2>
   @foreach ($tipos as $titulo => $itens)
-    <details id="{{ Str::slug($grupo.' '.$titulo) }}" @if ($loop->first) open @endif>
+    <details class="lista" id="{{ Str::slug($grupo.' '.$titulo) }}" @if ($loop->first && ! ($fechado ?? false)) open @endif>
       <summary>{{ $titulo }} <span>{{ count($itens) }}</span></summary>
       <ol class="itens">
         @foreach ($itens as $i)

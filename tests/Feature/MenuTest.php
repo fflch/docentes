@@ -72,14 +72,14 @@ class MenuTest extends TestCase
         $this->get('/fulana/cursos-de-extensao-ativos')->assertOk()->assertSee('Nenhum curso de extensão');
         $this->get('/configuracoes')->assertOk()->assertSee('value="Ensino"', false);
         $this->get('/configuracoes/passo-a-passo/menu')->assertOk();
-        $this->get('/configuracoes/passo-a-passo/prontas')->assertOk()->assertSee('Orientações em andamento');
+        $this->get('/configuracoes/passo-a-passo/prontas')->assertOk()->assertSee('Orientações');
     }
 
     public function test_paginas_prontas_vem_no_menu_por_padrao(): void
     {
         $tipos = ['lattes', 'orientacoes', 'disciplinas', 'extensao', 'posgraduacao'];
         $this->assertSame($tipos, $this->site->menuItens()->pluck('tipo')->all());
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()->assertSeeInOrder(['Orientações em andamento', 'Disciplinas', 'Cursos de extensão']);
+        $this->get('/fulana/orientacoes-em-andamento')->assertOk()->assertSeeInOrder(['Orientações', 'Disciplinas', 'Cursos de extensão']);
 
         // quem não é docente (admin) não tem essas páginas
         $this->assertSame(0, Site::create(['codpes' => 7654321, 'nome' => 'Admin'])->menuItens()->count());
@@ -193,7 +193,7 @@ class MenuTest extends TestCase
 
         // pronta, fora do menu
         $this->salvarMenu([], ['pagina_inicial' => 'orientacoes'])->assertSessionHasNoErrors();
-        $this->get('/fulana')->assertOk()->assertSee('Orientações em andamento');
+        $this->get('/fulana')->assertOk()->assertSee('Orientações');
         $this->get('/fulana/disciplinas-do-semestre')->assertOk();
         $this->get('/configuracoes')->assertOk()->assertSee('<option value="orientacoes" selected', false);
 
@@ -291,7 +291,7 @@ class MenuTest extends TestCase
         $this->salvarMenu([['alvo' => 'orientacoes'], ['alvo' => 'disciplinas'], ['alvo' => 'extensao']]);
 
         // antes do primeiro sync com o histórico, as páginas ficam como eram
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()->assertSee('Orientações em andamento')->assertDontSee('Concluídas');
+        $this->get('/fulana/orientacoes-em-andamento')->assertOk()->assertSee('Orientações')->assertDontSee('Concluídas');
         $this->get('/fulana/cursos-de-extensao-ativos')->assertOk()->assertSee('Nenhum curso de extensão em andamento no momento.');
 
         Atividades::sole()->update([

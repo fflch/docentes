@@ -105,6 +105,12 @@ class Site extends Model
         return PaginasProntas::secoes($tipo, $this->secoes_prontas);
     }
 
+    /** Blocos de uma página automática que vêm fechados, só com o título (PaginasProntas::fechadas) */
+    public function fechadas(string $tipo): array
+    {
+        return PaginasProntas::fechadas($tipo, $this->secoes_prontas);
+    }
+
     public function imagens(): HasMany
     {
         return $this->hasMany(Imagem::class);

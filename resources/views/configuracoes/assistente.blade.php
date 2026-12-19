@@ -89,7 +89,7 @@
     @case ('conteudo')
       <h1>O que cada página automática mostra?</h1>
       <p class="explica">Por padrão, cada página mostra tudo o que vem da USP e do seu Lattes. Se não quiser algum bloco, como os projetos no Lattes,
-        é só desmarcar. Também dá para mudar a ordem. Pode deixar como está e voltar aqui quando quiser.</p>
+        é só desmarcar. Também dá para mudar a ordem e deixar blocos fechados, só com o título. Pode deixar como está e voltar aqui quando quiser.</p>
       @include('configuracoes.secoes-prontas', ['passo' => $proximo])
       @break
 

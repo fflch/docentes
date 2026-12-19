@@ -9,7 +9,7 @@
   @csrf @method('put')
   <input type="hidden" name="passo" value="{{ $passo }}">
   <p class="text-muted">Desmarque o que não quer mostrar. Arraste pela alça <i class="fas fa-grip-vertical"></i>, ou use as setas, para mudar a ordem.
-    Um bloco sem dados para você não aparece na página, mesmo marcado.</p>
+    Em <strong>Fechado</strong>, o bloco aparece só com o título, e o visitante clica para abrir. Um bloco sem dados para você não aparece na página, mesmo marcado.</p>
   @foreach ($prontas as $tipo => $pronta)
     <details @if (isset($site->secoes_prontas[$tipo]) || $loop->first) open @endif>
       <summary>{{ $pronta['titulo'] }} <small>{{ App\Support\PaginasProntas::resumo($tipo, $site->secoes_prontas) }}</small></summary>

@@ -1,6 +1,7 @@
 @php
-  // só os blocos que a pessoa quer mostrar, na ordem dela (PaginasProntas::SECOES)
+  // só os blocos que a pessoa quer mostrar, na ordem dela (PaginasProntas::SECOES); os fechados vêm só com o título
   $secoes = $secoes ?? App\Support\PaginasProntas::secoes('extensao', null);
+  $fechadas ??= [];
   $concluidos = in_array('concluidos', $secoes, true) ? $atividades->extensao_concluida ?? [] : [];
   $andamento = in_array('andamento', $secoes, true) ? $atividades->extensao ?? [] : [];
 @endphp
@@ -10,32 +11,20 @@
 @php $data = fn ($d) => Illuminate\Support\Carbon::parse($d)->format('d/m/Y'); @endphp
 @foreach ($secoes as $secao)
   @if ($secao === 'andamento')
-    @if ($concluidos)
-      <h2>Em andamento</h2>
-      @unless ($andamento)
-        <p>Nenhum curso de extensão em andamento no momento.</p>
-      @endunless
-    @endif
-    @if ($andamento)
-      <ul>
-        @foreach ($andamento as $c)
-          <li>
-            <strong>{{ $c['nome'] }}</strong>
-            <span class="suave">
-              {{ implode(' · ', array_filter([
-                  $c['modalidade'],
-                  $c['a_distancia'] ? 'A distância' : 'Presencial',
-                  'de '.$data($c['inicio']).' a '.$data($c['fim']),
-                  implode(' e ', $c['papeis']),
-              ])) }}
-            </span>
-          </li>
-        @endforeach
-      </ul>
+    @php $fechado = in_array('andamento', $fechadas, true); @endphp
+    {{-- sozinho e aberto, dispensa o título; com os concluídos, ou fechado, fica sob "Em andamento" --}}
+    @if ($concluidos || ($fechado && $andamento))
+      <x-bloco titulo="Em andamento" :fechado="$fechado" :total="$andamento ? count($andamento) : null">
+        @unless ($andamento)
+          <p>Nenhum curso de extensão em andamento no momento.</p>
+        @endunless
+        @include('site.extensao-andamento')
+      </x-bloco>
+    @else
+      @include('site.extensao-andamento')
     @endif
   @elseif ($secao === 'concluidos' && $concluidos)
-    <section>
-      <h2>Concluídos</h2>
+    <x-bloco titulo="Concluídos" :fechado="in_array('concluidos', $fechadas, true)" :total="count($concluidos)">
       <div class="historico">
         <table>
           <thead><tr><th scope="col">Ano</th><th scope="col">Curso</th><th scope="col">Modalidade</th><th scope="col">Participação</th></tr></thead>
@@ -51,7 +40,7 @@
           </tbody>
         </table>
       </div>
-    </section>
+    </x-bloco>
   @endif
 @endforeach
 @endsection

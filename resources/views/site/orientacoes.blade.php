@@ -1,36 +1,29 @@
 @php
-  // só os blocos que a pessoa quer mostrar, na ordem dela (PaginasProntas::SECOES)
+  // só os blocos que a pessoa quer mostrar, na ordem dela (PaginasProntas::SECOES); os fechados vêm só com o título
   $secoes = $secoes ?? App\Support\PaginasProntas::secoes('orientacoes', null);
+  $fechadas ??= [];
   $concluidas = in_array('concluidas', $secoes, true) ? $atividades->orientacoes_concluidas ?? [] : [];
   $andamento = in_array('andamento', $secoes, true) ? App\Support\OrientacoesLattes::todas($atividades, $lattes) : [];
 @endphp
-@extends('site.pronta', ['titulo' => $concluidas ? 'Orientações' : 'Orientações em andamento', 'vazia' => ! $andamento && ! $concluidas, 'mensagem' => 'Nenhuma orientação em andamento no momento.'])
+@extends('site.pronta', ['titulo' => 'Orientações', 'vazia' => ! $andamento && ! $concluidas, 'mensagem' => 'Nenhuma orientação em andamento no momento.'])
 
 @section('lista')
 @foreach ($secoes as $secao)
   @if ($secao === 'andamento')
-    @if ($concluidas)
-      <h2>Em andamento</h2>
-      @unless ($andamento)
-        <p>Nenhuma orientação em andamento no momento.</p>
-      @endunless
+    @php $fechado = in_array('andamento', $fechadas, true); @endphp
+    {{-- sozinho e aberto, cada tipo é um título da página; com as concluídas, ou fechado, ficam sob "Em andamento" --}}
+    @if ($concluidas || ($fechado && $andamento))
+      <x-bloco titulo="Em andamento" :fechado="$fechado" :total="$andamento ? array_sum(array_map('count', $andamento)) : null">
+        @unless ($andamento)
+          <p>Nenhuma orientação em andamento no momento.</p>
+        @endunless
+        @include('site.orientacoes-andamento', ['nivel' => 'h3'])
+      </x-bloco>
+    @else
+      @include('site.orientacoes-andamento', ['nivel' => 'h2'])
     @endif
-    @foreach ($andamento as $tipo => $orientacoes)
-      <section>
-        @if ($concluidas) <h3>{{ $tipo }}</h3> @else <h2>{{ $tipo }}</h2> @endif
-        <ul>
-          @foreach ($orientacoes as $o)
-            <li>
-              <strong>{{ $o['nome'] }}@if ($o['coorientacao']) (coorientação)@endif</strong>@if ($o['lattes'] ?? false)<span class="fonte" title="Informação do Currículo Lattes">Lattes</span>@endif
-              @if ($o['detalhe']) <span class="suave">{{ $o['detalhe'] }}</span> @endif
-            </li>
-          @endforeach
-        </ul>
-      </section>
-    @endforeach
   @elseif ($secao === 'concluidas' && $concluidas)
-    <section>
-      <h2>Concluídas</h2>
+    <x-bloco titulo="Concluídas" :fechado="in_array('concluidas', $fechadas, true)" :total="count($concluidas)">
       <p class="suave">{{ count($concluidas) }} {{ count($concluidas) === 1 ? 'orientação' : 'orientações' }}, da mais recente para a mais antiga</p>
       <div class="historico">
         <table>
@@ -47,7 +40,7 @@
           </tbody>
         </table>
       </div>
-    </section>
+    </x-bloco>
   @endif
 @endforeach
 @endsection

@@ -1,6 +1,7 @@
 @php
-  // só os blocos que a pessoa quer mostrar, na ordem dela (PaginasProntas::SECOES)
+  // só os blocos que a pessoa quer mostrar, na ordem dela (PaginasProntas::SECOES); os fechados vêm só com o título
   $secoes = $secoes ?? App\Support\PaginasProntas::secoes('disciplinas', null);
+  $fechadas ??= [];
   $anteriores = in_array('anteriores', $secoes, true) ? $atividades->disciplinas_anteriores ?? [] : [];
   $atuais = array_filter($atividades->disciplinas ?? [], fn ($d) => in_array($d['nivel'], $secoes, true));
   $avisou = false;
@@ -24,8 +25,7 @@
       @php $avisou = true; @endphp
     @endif
     @if ($disciplinas = array_filter($atuais, fn ($d) => $d['nivel'] === $secao))
-      <section>
-        <h2>{{ $niveis[$secao] }}</h2>
+      <x-bloco :titulo="$niveis[$secao]" :fechado="in_array($secao, $fechadas, true)" :total="count($disciplinas)">
         <ul>
           @foreach ($disciplinas as $d)
             <li>
@@ -43,11 +43,10 @@
             </li>
           @endforeach
         </ul>
-      </section>
+      </x-bloco>
     @endif
   @elseif ($secao === 'anteriores' && $anteriores)
-    <section>
-      <h2>Em outros semestres</h2>
+    <x-bloco titulo="Em outros semestres" :fechado="in_array('anteriores', $fechadas, true)" :total="count($anteriores)">
       <p class="suave">Graduação por semestre; pós-graduação pelo ano em que o oferecimento começou</p>
       <div class="historico">
         <table>
@@ -68,7 +67,7 @@
           </tbody>
         </table>
       </div>
-    </section>
+    </x-bloco>
   @endif
 @endforeach
 @endsection

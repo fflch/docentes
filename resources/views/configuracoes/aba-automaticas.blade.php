@@ -10,7 +10,7 @@
     'Além do que está em andamento, Orientações, Disciplinas e Cursos de extensão mostram o histórico: o que já terminou, em tabela.',
     'Achou algo errado? A correção é na origem: no seu Lattes ou com a seção de pós-graduação, graduação ou cultura e extensão. No dia seguinte, a página acompanha.',
     'O endereço de cada uma funciona mesmo fora do menu, e pode ser divulgado. Para pô-las no menu, num bloco ou como página inicial, use as abas "Menu", "Blocos laterais" e "Geral".',
-    'Na coluna <strong>Conteúdo</strong>, o botão <i class="fas fa-cog"></i> Escolher abre os blocos da página: desmarque o que não quer (os projetos do Lattes, as disciplinas de outros semestres...) e mude a ordem, se quiser. Sem mudança, a página mostra tudo.',
+    'Na coluna <strong>Conteúdo</strong>, o botão <i class="fas fa-cog"></i> Escolher abre os blocos da página: desmarque o que não quer (os projetos do Lattes, as disciplinas de outros semestres...), mude a ordem e escolha o que vem fechado, só com o título, para a página ficar mais curta. Sem mudança, a página mostra tudo, aberto.',
     '"Ainda sem dados" quer dizer que os sistemas não têm nada seu desse tipo; a página aparece sozinha quando houver.',
 ]])
 <table class="table tabela-config">
@@ -54,7 +54,7 @@
 {{-- uma janela por página, aberta pela engrenagem da coluna "Conteúdo"; cada uma salva só a própria página --}}
 @foreach ($prontas as $tipo => $p)
   <div class="modal fade" id="conteudo-{{ $tipo }}" tabindex="-1" role="dialog" aria-labelledby="conteudo-{{ $tipo }}-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-scrollable" role="document">
+    <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
       <form class="modal-content" method="post" action="{{ route('configuracoes.secoes') }}">
         @csrf @method('put')
         <input type="hidden" name="aba" value="automaticas">
@@ -64,7 +64,7 @@
         </div>
         <div class="modal-body">
           <p class="text-muted small">Desmarque o que não quer mostrar. Arraste pela alça <i class="fas fa-grip-vertical"></i>, ou use as setas, para mudar a ordem.
-            Um bloco sem dados para você não aparece, mesmo marcado.</p>
+            Em <strong>Fechado</strong>, o bloco aparece só com o título, e o visitante clica para abrir. Um bloco sem dados para você não aparece, mesmo marcado.</p>
           @include('configuracoes.secoes-lista')
         </div>
         <div class="modal-footer">

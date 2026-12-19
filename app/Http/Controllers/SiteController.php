@@ -37,6 +37,7 @@ class SiteController extends Controller
                 'atividades' => $site->docente->atividades,
                 // blocos que a pessoa quer na página, na ordem dela
                 'secoes' => $site->secoes($pronta),
+                'fechadas' => $site->fechadas($pronta),
                 // o Lattes já mostra a foto em todo caso, no próprio cabeçalho
                 'retrato' => $pronta === $inicial && $pronta !== 'lattes' ? $site->foto : null,
             ] + $this->comum($site, $pronta, $prontas));

@@ -13,7 +13,8 @@ class PaginasProntas
 {
     const TODAS = [
         'lattes' => ['titulo' => 'Lattes', 'slug' => 'lattes', 'descricao' => 'Currículo Lattes'],
-        'orientacoes' => ['titulo' => 'Orientações em andamento', 'slug' => 'orientacoes-em-andamento', 'descricao' => 'Pós-graduação, pós-doutorado e iniciação científica'],
+        // o endereço ficou o de quando a página só tinha as em andamento: já foi divulgado
+        'orientacoes' => ['titulo' => 'Orientações', 'slug' => 'orientacoes-em-andamento', 'descricao' => 'Pós-graduação, pós-doutorado e iniciação científica'],
         'disciplinas' => ['titulo' => 'Disciplinas', 'slug' => 'disciplinas-do-semestre', 'descricao' => 'Graduação e pós-graduação que você está ministrando'],
         'extensao' => ['titulo' => 'Cursos de extensão', 'slug' => 'cursos-de-extensao-ativos', 'descricao' => 'Cursos em andamento que você ministra ou coordena'],
         // nova em 12/2026: entra no menu dos sites criados daqui em diante; quem já tinha site a acrescenta se quiser
@@ -44,6 +45,9 @@ class PaginasProntas
         'extensao' => ['andamento' => 'Em andamento', 'concluidos' => 'Concluídos'],
         'posgraduacao' => ['programas' => 'Programas em que orienta', 'linhas' => 'Linhas de pesquisa (do Lattes)'],
     ];
+
+    /** Blocos que não recolhem: o resto pode vir fechado, só com o título (sites.secoes_prontas[$tipo]['fechadas']) */
+    const SEMPRE_ABERTAS = ['lattes' => ['numeros', 'indice']];
 
     /** Todos os blocos de uma página, na ordem padrão: chave => nome */
     public static function secoesDe(string $tipo): array
@@ -79,26 +83,52 @@ class PaginasProntas
         return array_values(array_diff($ordem, (array) ($escolha['ocultas'] ?? [])));
     }
 
+    /** Se o bloco pode vir fechado */
+    public static function recolhe(string $tipo, string $chave): bool
+    {
+        return ! in_array($chave, self::SEMPRE_ABERTAS[$tipo] ?? [], true);
+    }
+
     /**
-     * O que guardar em sites.secoes_prontas[$tipo] a partir da ordem e dos marcados: null se ficou como o padrão,
+     * Chaves dos blocos que vêm fechados, só com o título: o visitante clica para abrir. Sem escolha, todos abertos.
+     *
+     * @return string[]
+     */
+    public static function fechadas(string $tipo, ?array $config): array
+    {
+        return array_values(array_filter((array) ($config[$tipo]['fechadas'] ?? []), fn ($c) => is_string($c) && self::recolhe($tipo, $c)));
+    }
+
+    /**
+     * O que guardar em sites.secoes_prontas[$tipo] a partir da ordem, dos marcados e dos fechados: null se ficou como o padrão,
      * para a página acompanhar blocos novos na posição deles.
      */
-    public static function escolha(string $tipo, array $ordem, array $mostrar): ?array
+    public static function escolha(string $tipo, array $ordem, array $mostrar, array $fechar = []): ?array
     {
         $todas = array_keys(self::secoesDe($tipo));
         $ordem = array_values(array_unique(array_merge(array_intersect($ordem, $todas), $todas)));
         $ocultas = array_values(array_diff($ordem, $mostrar));
-        $escolha = array_filter(['ordem' => $ordem === $todas ? null : $ordem, 'ocultas' => $ocultas ?: null]);
+        // na ordem da página; um bloco escondido guarda a escolha, para quando voltar
+        $fechadas = array_values(array_filter(array_intersect($ordem, $fechar), fn ($c) => self::recolhe($tipo, $c)));
+        $escolha = array_filter(['ordem' => $ordem === $todas ? null : $ordem, 'ocultas' => $ocultas ?: null, 'fechadas' => $fechadas ?: null]);
 
         return $escolha ?: null;
     }
 
-    /** "Tudo" ou "8 de 15 blocos", para as configurações */
+    /** "Tudo", "Tudo fechado", "8 de 15 blocos, 3 fechados"..., para as configurações */
     public static function resumo(string $tipo, ?array $config): string
     {
         $total = count(self::secoesDe($tipo));
-        $mostra = count(self::secoes($tipo, $config));
+        $secoes = self::secoes($tipo, $config);
+        $mostra = count($secoes);
         $texto = $mostra === $total ? 'Tudo' : $mostra.' de '.$total.' blocos';
+        $fechados = count(array_intersect($secoes, self::fechadas($tipo, $config)));
+        $recolhem = count(array_filter($secoes, fn ($c) => self::recolhe($tipo, $c)));
+        if ($fechados === $recolhem && $mostra === $total) {
+            $texto = 'Tudo fechado';
+        } elseif ($fechados) {
+            $texto .= $fechados === $recolhem ? ', todos fechados' : ', '.$fechados.' '.($fechados === 1 ? 'fechado' : 'fechados');
+        }
 
         return isset($config[$tipo]['ordem']) ? $texto.', em outra ordem' : $texto;
     }

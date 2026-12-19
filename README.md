@@ -88,6 +88,10 @@ mesma ordem e usa as mesmas telas.
   Fica em `sites.secoes_prontas`, por página: `{"lattes": {"ordem": [...], "ocultas": ["projetos"]}}`. Sem escolha (null, ou a página
   ausente), mostra tudo na ordem padrão: os sites que já existiam não mudam. Quem volta ao padrão sai da lista. Um bloco novo em `SECOES`
   aparece para todos; para quem mudou a ordem, no fim da página.
+- Cada bloco também pode vir fechado (`"fechadas": [...]` na mesma página): só o título, com o total ao lado, e o visitante clica
+  para abrir (componente `x-bloco`). Nos grupos da produção do Lattes e na pesquisa, fechado quer dizer todas as listas fechadas, com
+  os títulos à vista. Números e atalhos do Lattes não fecham (`PaginasProntas::SEMPRE_ABERTAS`); um atalho ou número que leva a um
+  bloco fechado o abre.
 - No Lattes, resumo, prêmios e formação vizinhos continuam lado a lado, e linhas e projetos vizinhos ficam sob "Pesquisa". Os números do
   topo e os atalhos acompanham os blocos escondidos. O resumo da página num bloco lateral não muda.
 - Blocos laterais podem ser páginas próprias (`paginas.lateral` e `paginas.ordem`) ou automáticas (`sites.blocos_prontos`, com a ordem
@@ -170,7 +174,7 @@ No menu, admins também têm "Páginas criadas" (`/admin/paginas`): os docentes 
     Os formatos aceitos estão em `ArquivoController::EXTENSOES`.
   - **Menu**: itens e subitens (dois níveis), em qualquer ordem. Um item pode ter nome diferente do título da página, e há títulos sem
     página, só para agrupar subitens. Uma página com subitens aparece como a primeira da lista que se abre.
-  - **Páginas prontas**: Lattes, Orientações em andamento, Disciplinas, Cursos de extensão e Pós-graduação. O conteúdo é automático. Todas
+  - **Páginas prontas**: Lattes, Orientações, Disciplinas, Cursos de extensão e Pós-graduação. O conteúdo é automático. Todas
     já vêm no menu; a pessoa pode mudar a posição de cada uma ou tirá-la. Fora do menu, a página continua abrindo pelo endereço. Ficam em `App\Support\PaginasProntas`.
   - **O que cada página pronta mostra**: por padrão, tudo. A pessoa pode esconder blocos (os projetos do Lattes, as disciplinas de outros
     semestres...) e mudar a ordem deles, na aba Páginas automáticas ou no passo "O que mostrar".
