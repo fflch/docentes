@@ -13,10 +13,10 @@ class PaginasProntas
 {
     const TODAS = [
         'lattes' => ['titulo' => 'Lattes', 'slug' => 'lattes', 'descricao' => 'Currículo Lattes'],
-        // o endereço ficou o de quando a página só tinha as em andamento: já foi divulgado
-        'orientacoes' => ['titulo' => 'Orientações', 'slug' => 'orientacoes-em-andamento', 'descricao' => 'Pós-graduação, pós-doutorado e iniciação científica'],
-        'disciplinas' => ['titulo' => 'Disciplinas', 'slug' => 'disciplinas-do-semestre', 'descricao' => 'Graduação e pós-graduação que você está ministrando'],
-        'extensao' => ['titulo' => 'Cursos de extensão', 'slug' => 'cursos-de-extensao-ativos', 'descricao' => 'Cursos em andamento que você ministra ou coordena'],
+        // "antigo": o endereço até a 1.0.14, já divulgado; leva ao novo (SiteController)
+        'orientacoes' => ['titulo' => 'Orientações', 'slug' => 'orientacoes', 'antigo' => 'orientacoes-em-andamento', 'descricao' => 'Pós-graduação, pós-doutorado e iniciação científica'],
+        'disciplinas' => ['titulo' => 'Disciplinas', 'slug' => 'disciplinas', 'antigo' => 'disciplinas-do-semestre', 'descricao' => 'Graduação e pós-graduação que você está ministrando'],
+        'extensao' => ['titulo' => 'Cursos de extensão', 'slug' => 'cursos-de-extensao', 'antigo' => 'cursos-de-extensao-ativos', 'descricao' => 'Cursos em andamento que você ministra ou coordena'],
         // nova em 12/2026: entra no menu dos sites criados daqui em diante; quem já tinha site a acrescenta se quiser
         'posgraduacao' => ['titulo' => 'Pós-graduação', 'slug' => 'pos-graduacao', 'descricao' => 'Programas em que você orienta e suas linhas de pesquisa'],
     ];
@@ -133,10 +133,10 @@ class PaginasProntas
         return isset($config[$tipo]['ordem']) ? $texto.', em outra ordem' : $texto;
     }
 
-    /** @return string[] */
+    /** Endereços que uma página própria nova não pode usar: os atuais e os antigos das páginas prontas @return string[] */
     public static function slugs(): array
     {
-        return array_column(self::TODAS, 'slug');
+        return [...array_column(self::TODAS, 'slug'), ...array_column(self::TODAS, 'antigo')];
     }
 
     /**

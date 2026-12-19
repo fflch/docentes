@@ -39,9 +39,16 @@ class SiteController extends Controller
             ] + $this->comum($site, $pronta, $prontas, Idiomas::PADRAO));
         }
 
-        $atual = $pagina === null
-            ? $site->paginaInicial
-            : $site->paginas()->where('slug', strtolower($pagina))->firstOrFail();
+        $atual = $pagina === null ? $site->paginaInicial : $site->paginas()->where('slug', strtolower($pagina))->first();
+        if ($pagina !== null && ! $atual) {
+            // endereço antigo de uma página pronta, já divulgado: leva ao de agora
+            foreach ($prontas as $p) {
+                if (($p['antigo'] ?? null) === strtolower($pagina)) {
+                    return redirect()->route('site', [$slug, $p['slug']], 301);
+                }
+            }
+            abort(404);
+        }
         $this->montarMenu($site, $endereco->slug, $prontas, $atual, Idiomas::PADRAO);
 
         return view('site.show', [

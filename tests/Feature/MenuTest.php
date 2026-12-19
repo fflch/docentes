@@ -6,6 +6,7 @@ use App\Models\Atividades;
 use App\Models\Docente;
 use App\Models\Endereco;
 use App\Models\Imagem;
+use App\Models\Lattes;
 use App\Models\MenuItem;
 use App\Models\Site;
 use App\Models\User;
@@ -56,7 +57,7 @@ class MenuTest extends TestCase
     public function test_pagina_pronta_abre_pelo_endereco_mesmo_fora_do_menu(): void
     {
         $this->salvarMenu([]);
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk()->assertDontSee('Cursos de extensão');
+        $this->get('/fulana/disciplinas')->assertOk()->assertDontSee('Cursos de extensão');
 
         $this->salvarMenu([
             ['alvo' => 'grupo', 'titulo' => 'Ensino', 'subitem' => 0],
@@ -65,11 +66,11 @@ class MenuTest extends TestCase
             ['alvo' => 'extensao', 'titulo' => null, 'subitem' => 0],
         ])->assertSessionHasNoErrors();
 
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk()
+        $this->get('/fulana/disciplinas')->assertOk()
             ->assertSee('Graduação, 2º semestre de 2026')->assertSee('quarta 10h–12h')->assertSee('de 28/09/2026 a 20/12/2026')
             ->assertSeeInOrder(['Ensino', 'Disciplinas', 'Meus &lt;i&gt;orientandos&lt;/i&gt;', 'Cursos de extensão'], false);
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()->assertSee('Aluna &lt;b&gt;Um&lt;/b&gt; (coorientação)', false);
-        $this->get('/fulana/cursos-de-extensao-ativos')->assertOk()->assertSee('Nenhum curso de extensão');
+        $this->get('/fulana/orientacoes')->assertOk()->assertSee('Aluna &lt;b&gt;Um&lt;/b&gt; (coorientação)', false);
+        $this->get('/fulana/cursos-de-extensao')->assertOk()->assertSee('Nenhum curso de extensão');
         $this->get('/configuracoes')->assertOk()->assertSee('value="Ensino"', false);
         $this->get('/configuracoes/passo-a-passo/menu')->assertOk();
         $this->get('/configuracoes/passo-a-passo/prontas')->assertOk()->assertSee('Orientações');
@@ -79,7 +80,7 @@ class MenuTest extends TestCase
     {
         $tipos = ['lattes', 'orientacoes', 'disciplinas', 'extensao', 'posgraduacao'];
         $this->assertSame($tipos, $this->site->menuItens()->pluck('tipo')->all());
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()->assertSeeInOrder(['Orientações', 'Disciplinas', 'Cursos de extensão']);
+        $this->get('/fulana/orientacoes')->assertOk()->assertSeeInOrder(['Orientações', 'Disciplinas', 'Cursos de extensão']);
 
         // quem não é docente (admin) não tem essas páginas
         $this->assertSame(0, Site::create(['codpes' => 7654321, 'nome' => 'Admin'])->menuItens()->count());
@@ -106,7 +107,7 @@ class MenuTest extends TestCase
         $this->get('/')->assertSee($link, false);
 
         $this->actingAs($this->user)->put('/configuracoes/ter-pagina', ['ter_pagina' => 0])->assertSessionHasNoErrors();
-        foreach (['/fulana', '/fulana/contato', '/fulana/disciplinas-do-semestre'] as $url) {
+        foreach (['/fulana', '/fulana/contato', '/fulana/disciplinas'] as $url) {
             $this->get($url)->assertNotFound();
         }
         $this->get('/')->assertOk()->assertSee('Fulana de Tal')->assertDontSee($link, false);
@@ -131,7 +132,7 @@ class MenuTest extends TestCase
         $this->actingAs($this->user)->put('/configuracoes/endereco', ['slug' => 'vvvv'])->assertSessionHasNoErrors();
         auth()->logout();
         $this->get('/')->assertSee($url('vvvv'), false)->assertDontSee($url('fulana'), false);
-        foreach (['/vvvv', '/fulana', '/fulana/disciplinas-do-semestre'] as $pagina) {
+        foreach (['/vvvv', '/fulana', '/fulana/disciplinas'] as $pagina) {
             $this->get($pagina)->assertOk()->assertSee($copiar('vvvv'), false);
         }
 
@@ -194,12 +195,12 @@ class MenuTest extends TestCase
         // pronta, fora do menu
         $this->salvarMenu([], ['pagina_inicial' => 'orientacoes'])->assertSessionHasNoErrors();
         $this->get('/fulana')->assertOk()->assertSee('Orientações');
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk();
+        $this->get('/fulana/disciplinas')->assertOk();
         $this->get('/configuracoes')->assertOk()->assertSee('<option value="orientacoes" selected', false);
 
         // no menu, o item leva ao endereço do site
         $this->salvarMenu([['alvo' => 'orientacoes']], ['pagina_inicial' => 'orientacoes']);
-        $this->get('/fulana')->assertSee('href="'.route('site', 'fulana').'"', false)->assertDontSee('/fulana/orientacoes-em-andamento');
+        $this->get('/fulana')->assertSee('href="'.route('site', 'fulana').'"', false)->assertDontSee('/fulana/orientacoes');
 
         // própria: no formato novo e no do formulário antigo
         foreach (['pagina:'.$ensino->id, $ensino->id] as $valor) {
@@ -231,8 +232,16 @@ class MenuTest extends TestCase
     {
         $antiga = $this->pagina('Minha lista', 'orientacoes-em-andamento');
         $this->get('/fulana/orientacoes-em-andamento')->assertOk()->assertSee('Minha lista');
+        $this->get('/fulana/orientacoes')->assertOk()->assertSee('Orientações')->assertDontSee('Minha lista');
         $this->actingAs($this->user)->put('/configuracoes/paginas/'.$antiga->id, ['titulo' => 'Minha lista', 'slug' => $antiga->slug])
             ->assertSessionHasNoErrors();
+    }
+
+    public function test_endereco_antigo_de_pagina_pronta_leva_ao_novo(): void
+    {
+        $this->get('/fulana/orientacoes-em-andamento')->assertRedirect('/fulana/orientacoes')->assertStatus(301);
+        $this->get('/fulana/disciplinas-do-semestre')->assertRedirect('/fulana/disciplinas');
+        $this->get('/fulana/cursos-de-extensao-ativos')->assertRedirect('/fulana/cursos-de-extensao');
     }
 
     public function test_passo_das_paginas_prontas(): void
@@ -291,8 +300,8 @@ class MenuTest extends TestCase
         $this->salvarMenu([['alvo' => 'orientacoes'], ['alvo' => 'disciplinas'], ['alvo' => 'extensao']]);
 
         // antes do primeiro sync com o histórico, as páginas ficam como eram
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()->assertSee('Orientações')->assertDontSee('Concluídas');
-        $this->get('/fulana/cursos-de-extensao-ativos')->assertOk()->assertSee('Nenhum curso de extensão em andamento no momento.');
+        $this->get('/fulana/orientacoes')->assertOk()->assertSee('Orientações')->assertDontSee('Concluídas');
+        $this->get('/fulana/cursos-de-extensao')->assertOk()->assertSee('Nenhum curso de extensão em andamento no momento.');
 
         Atividades::sole()->update([
             'orientacoes_concluidas' => [['tipo' => 'Doutorado', 'nome' => 'Beto', 'detalhe' => 'Uma <tese>', 'coorientacao' => false, 'ano' => 2019]],
@@ -300,11 +309,11 @@ class MenuTest extends TestCase
             'extensao_concluida' => [['nome' => 'Curso de Verão', 'modalidade' => 'Difusão', 'a_distancia' => true, 'papeis' => ['Coordenação'], 'inicio' => '2025-02-03', 'fim' => '2025-02-12']],
         ]);
 
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()
+        $this->get('/fulana/orientacoes')->assertOk()
             ->assertSeeInOrder(['Em andamento', 'Aluna', 'Concluídas', '2019', 'Beto', 'Doutorado', 'Uma &lt;tese&gt;'], false);
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk()
+        $this->get('/fulana/disciplinas')->assertOk()
             ->assertSeeInOrder(['FLC0301', 'Em outros semestres', 'EDM0402', 'Didática', '3', '2018/1 a 2024/1']);
-        $this->get('/fulana/cursos-de-extensao-ativos')->assertOk()
+        $this->get('/fulana/cursos-de-extensao')->assertOk()
             ->assertSeeInOrder(['Nenhum curso de extensão em andamento no momento.', 'Concluídos', '2025', 'Curso de Verão', 'Coordenação']);
     }
 
@@ -319,7 +328,7 @@ class MenuTest extends TestCase
         ]);
         $apolo = fn ($codigo, $nome) => '<a href="https://uspdigital.usp.br/apolo/apoObterAtividade?cod_oferecimentoatv='.$codigo.'" target="_blank" rel="noopener">'.$nome.'</a>';
 
-        $this->get('/fulana/cursos-de-extensao-ativos')->assertOk()
+        $this->get('/fulana/cursos-de-extensao')->assertOk()
             ->assertSeeInOrder([$apolo(151314, 'Catalão III'), 'Concluídos', $apolo(96487, 'Curso antigo'), '<td>Sem código</td>'], false);
     }
 
@@ -328,7 +337,7 @@ class MenuTest extends TestCase
         $this->salvarMenu([['alvo' => 'orientacoes']]);
         Atividades::sole()->update(['orientacoes_concluidas' => [['tipo' => 'Mestrado', 'nome' => 'Henrique Barbosa', 'detalhe' => 'X', 'coorientacao' => false, 'ano' => 2024]]]);
         $o = fn ($tipo, $nome, $ano, $curso = '', $titulo = '') => compact('tipo', 'nome', 'ano', 'curso', 'titulo') + ['coorientacao' => false];
-        \App\Models\Lattes::create(['docente_id' => Docente::sole()->id, 'id_lattes' => '1', 'atualizado_em' => '2026-12-01',
+        Lattes::create(['docente_id' => Docente::sole()->id, 'id_lattes' => '1', 'atualizado_em' => '2026-12-01',
             'formacao' => [], 'estatisticas' => [], 'premios' => [], 'producao' => [], 'perfil' => ['orientacoes' => [
                 $o('Mestrado', 'Aluna Um', '2025', 'Letras'),                       // já está no replicado
                 $o('Doutorado', 'Henrique Barbosa', '2026', 'Ciência ambiental'),   // concluiu o mestrado, está no doutorado
@@ -336,11 +345,11 @@ class MenuTest extends TestCase
                 $o('Doutorado', 'Esquecido', '2010', 'Letras'),                     // sem baixa no Lattes
             ]]]);
 
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()
+        $this->get('/fulana/orientacoes')->assertOk()
             ->assertSeeInOrder(['Doutorado', 'Henrique Barbosa', 'Lattes', 'Ciência ambiental', 'Mestrado', 'Aluna', 'Pós-doutorado', 'Cássia Peguim', 'Água no IEA'])
             ->assertDontSee('vêm do Currículo Lattes')
             ->assertDontSee('Esquecido');
-        $this->assertSame(1, substr_count($this->get('/fulana/orientacoes-em-andamento')->getContent(), 'Aluna'));
+        $this->assertSame(1, substr_count($this->get('/fulana/orientacoes')->getContent(), 'Aluna'));
     }
 
     public function test_foto_aparece_em_qualquer_pagina_inicial(): void
@@ -356,7 +365,7 @@ class MenuTest extends TestCase
         // pronta: só como página inicial
         $this->salvarMenu([['alvo' => 'orientacoes'], ['alvo' => 'disciplinas']], ['pagina_inicial' => 'orientacoes']);
         $this->get('/fulana')->assertSee('<img class="retrato-inicial"', false);
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk()->assertDontSee('<img class="retrato-inicial"', false);
+        $this->get('/fulana/disciplinas')->assertOk()->assertDontSee('<img class="retrato-inicial"', false);
 
         // própria: se a pessoa já pôs a foto no texto, não repete
         $inicio = $this->pagina('Início', 'inicio');
@@ -438,10 +447,10 @@ class MenuTest extends TestCase
         $this->assertSame($contato->id, $this->site->fresh()->pagina_inicial_id); // não mexe na inicial
 
         // no site: o resumo vem antes do Contato, com link para a página inteira; na própria página não se repete
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()
+        $this->get('/fulana/orientacoes')->assertOk()
             ->assertSeeInOrder(['bloco-pronto', 'Disciplinas', 'FLC0301 Literatura', 'Ver tudo', 'Contato'], false)
-            ->assertSee('href="'.route('site', ['fulana', 'disciplinas-do-semestre']).'"', false);
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk()->assertDontSee('class="bloco bloco-pronto"', false);
+            ->assertSee('href="'.route('site', ['fulana', 'disciplinas']).'"', false);
+        $this->get('/fulana/disciplinas')->assertOk()->assertDontSee('class="bloco bloco-pronto"', false);
         $this->get('/configuracoes')->assertOk()->assertSee('Páginas automáticas')->assertSee('(automática)');
     }
 

@@ -66,7 +66,7 @@ class SecoesProntasTest extends TestCase
         $this->assertNull($this->site->secoes_prontas);
         $this->get('/fulana/lattes')->assertOk()
             ->assertSeeInOrder(['Artigos', 'Resumo', 'Prêmios e títulos', 'Formação acadêmica', 'Áreas de atuação', 'Pesquisa', 'Projeto secreto', 'Publicações', 'Bancas']);
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk()->assertSeeInOrder(['Graduação, 2º semestre de 2026', 'Em outros semestres']);
+        $this->get('/fulana/disciplinas')->assertOk()->assertSeeInOrder(['Graduação, 2º semestre de 2026', 'Em outros semestres']);
     }
 
     public function test_esconde_os_projetos_do_lattes(): void
@@ -88,7 +88,7 @@ class SecoesProntasTest extends TestCase
     public function test_muda_a_ordem(): void
     {
         $this->salvar(['disciplinas' => $this->tudoMenos('disciplinas', [], ['anteriores', 'graduacao', 'pos'])]);
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk()->assertSeeInOrder(['Em outros semestres', 'Graduação, 2º semestre de 2026']);
+        $this->get('/fulana/disciplinas')->assertOk()->assertSeeInOrder(['Em outros semestres', 'Graduação, 2º semestre de 2026']);
 
         // linhas e projetos separados: cada um com o próprio título; a formação antes do resumo vai para a esquerda
         $ordem = ['linhas', 'publicacoes', 'projetos', 'formacao', 'resumo'];
@@ -100,7 +100,7 @@ class SecoesProntasTest extends TestCase
     public function test_voltar_ao_padrao_limpa_a_escolha(): void
     {
         $this->salvar(['lattes' => $this->tudoMenos('lattes', ['projetos']), 'orientacoes' => $this->tudoMenos('orientacoes', ['concluidas'])]);
-        $this->get('/fulana/orientacoes-em-andamento')->assertSee('Orientações')->assertDontSee('Aluno Antigo');
+        $this->get('/fulana/orientacoes')->assertSee('Orientações')->assertDontSee('Aluno Antigo');
 
         // só mexe na página que veio no formulário
         $this->salvar(['lattes' => $this->tudoMenos('lattes', [])]);
@@ -112,7 +112,7 @@ class SecoesProntasTest extends TestCase
     public function test_tudo_escondido_mostra_a_mensagem_de_vazia(): void
     {
         $this->salvar(['disciplinas' => ['ordem' => ['graduacao', 'pos', 'anteriores'], 'mostrar' => []]]);
-        $this->get('/fulana/disciplinas-do-semestre')->assertOk()->assertSee('Nenhuma disciplina no momento.')->assertDontSee('FLC0301');
+        $this->get('/fulana/disciplinas')->assertOk()->assertSee('Nenhuma disciplina no momento.')->assertDontSee('FLC0301');
     }
 
     public function test_ignora_chaves_e_paginas_que_nao_existem(): void
@@ -147,7 +147,7 @@ class SecoesProntasTest extends TestCase
         $this->salvar(['orientacoes' => $orientacoes]);
 
         $this->assertSame(['orientacoes' => ['fechadas' => ['concluidas']]], $this->site->fresh()->secoes_prontas);
-        $this->get('/fulana/orientacoes-em-andamento')->assertOk()
+        $this->get('/fulana/orientacoes')->assertOk()
             ->assertSeeInOrder(['<h1>Orientações</h1>', '<section', 'Em andamento', 'Aluna Um', '<details class="recolhe">', 'Concluídas', '<span class="total">1</span>', 'Aluno Antigo'], false);
         $this->actingAs($this->user)->get('/configuracoes')->assertSee('Tudo, 1 fechado')
             ->assertSee('id="secao-orientacoes-concluidas-fechado" name="secoes[orientacoes][estado][concluidas]" value="fechado" checked', false);
