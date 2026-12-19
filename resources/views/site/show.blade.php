@@ -8,13 +8,13 @@
     @if ($pagina)
       <button type="button" class="btn btn-sm btn-outline-primary" id="editar">Editar esta página</button>
     @endif
-    <a class="btn btn-sm btn-outline-primary" href="{{ route('paginas.create') }}">Nova página</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ route('paginas.create', $idioma === 'pt' ? [] : ['idioma' => $idioma]) }}">Nova página{{ $idioma === 'pt' ? '' : ' em '.App\Support\Idiomas::TODOS[$idioma]['pt'] }}</a>
   </div>
 @endif
 
 <div id="leitura">
   <h1 class="h3">{{ $pagina->titulo ?? $site->nome }}</h1>
-  @unless ($pagina)
+  @if (! $pagina && $docente)
     {{-- sem página inicial escolhida, o site abre com os dados da pessoa --}}
     <p class="text-muted">
       {{ implode(' · ', array_filter([
@@ -23,7 +23,7 @@
           $docente?->departamento?->nome,
       ])) }}
     </p>
-  @endunless
+  @endif
   {{-- HTML já limpo ao salvar (App\Support\Html) --}}
   <div class="conteudo-site">{!! $pagina?->conteudo !!}</div>
 </div>

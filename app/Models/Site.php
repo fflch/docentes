@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Support\Idiomas;
 use App\Support\PaginasProntas;
 use App\Support\Slug;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Site extends Model
 {
@@ -15,7 +18,7 @@ class Site extends Model
 
     protected function casts(): array
     {
-        return ['sem_pagina' => 'boolean', 'blocos_prontos' => 'array', 'secoes_prontas' => 'array'];
+        return ['sem_pagina' => 'boolean', 'blocos_prontos' => 'array', 'secoes_prontas' => 'array', 'idiomas' => 'array', 'paginas_iniciais' => 'array', 'desativado_em' => 'datetime'];
     }
 
     /** O site de um docente já nasce com todas as páginas prontas no menu */
@@ -33,6 +36,12 @@ class Site extends Model
     public function docente(): BelongsTo
     {
         return $this->belongsTo(Docente::class, 'codpes', 'codpes');
+    }
+
+    /** Todos os endereços: o do e-mail e o link alternativo */
+    public function enderecos(): HasMany
+    {
+        return $this->hasMany(Endereco::class);
     }
 
     /** Endereço do e-mail @usp.br */
@@ -53,29 +62,56 @@ class Site extends Model
         return $this->hasOne(Endereco::class)->ofMany(['padrao' => 'min', 'id' => 'min']);
     }
 
-    /** Endereço para links públicos: null se a pessoa não quer ter página ou ainda não tem endereço */
+    /** Endereço para links públicos: null se a pessoa não quer ter página, se o admin desativou o site ou se ainda não tem endereço */
     public function enderecoPublico(): ?Endereco
     {
-        return $this->sem_pagina ? null : $this->endereco;
+        return $this->sem_pagina || $this->desativado_em ? null : $this->endereco;
     }
 
-    public function paginas(): HasMany
+    /** Páginas de um idioma (sem dizer qual, as em português). create() já grava o idioma. */
+    public function paginas(string $idioma = Idiomas::PADRAO): HasMany
     {
-        return $this->hasMany(Pagina::class)->orderBy('ordem')->orderBy('id');
+        return $this->hasMany(Pagina::class)->withAttributes(['idioma' => $idioma])->orderBy('ordem')->orderBy('id');
     }
 
-    /** Itens e subitens, na ordem em que aparecem */
-    public function menuItens(): HasMany
+    /** As páginas de todos os idiomas: para achar uma pelo número ou ver onde um anexo é usado */
+    public function todasAsPaginas(): HasMany
     {
-        return $this->hasMany(MenuItem::class)->orderBy('ordem')->orderBy('id');
+        return $this->hasMany(Pagina::class);
+    }
+
+    /** Itens e subitens do menu de um idioma, na ordem em que aparecem */
+    public function menuItens(string $idioma = Idiomas::PADRAO): HasMany
+    {
+        return $this->hasMany(MenuItem::class)->withAttributes(['idioma' => $idioma])->orderBy('ordem')->orderBy('id');
+    }
+
+    /** Outros idiomas ligados pela pessoa, na ordem de Idiomas::TODOS */
+    public function idiomasAtivos(): array
+    {
+        return array_values(array_intersect(array_keys(Idiomas::TODOS), $this->idiomas ?? []));
+    }
+
+    /** O português ou um idioma ligado? */
+    public function temIdioma(?string $idioma): bool
+    {
+        return $idioma === Idiomas::PADRAO || in_array($idioma, $this->idiomasAtivos(), true);
+    }
+
+    /** Página que abre em /fulano/en; null = só o nome da pessoa. Em português, ver inicial(). */
+    public function paginaInicialEm(string $idioma): ?Pagina
+    {
+        $id = $this->paginas_iniciais[$idioma] ?? null;
+
+        return $id ? $this->paginas($idioma)->find($id) : null;
     }
 
     /** Põe no fim do menu ou tira dele uma página própria (pagina_id) ou pronta */
-    public function alternarNoMenu(string $tipo, ?int $paginaId, bool $mostrar): void
+    public function alternarNoMenu(string $tipo, ?int $paginaId, bool $mostrar, string $idioma = Idiomas::PADRAO): void
     {
-        $item = $this->menuItens()->where('tipo', $tipo)->where('pagina_id', $paginaId)->first();
+        $item = $this->menuItens($idioma)->where('tipo', $tipo)->where('pagina_id', $paginaId)->first();
         if ($mostrar && ! $item) {
-            $this->menuItens()->create(['tipo' => $tipo, 'pagina_id' => $paginaId, 'ordem' => $this->menuItens()->max('ordem') + 1]);
+            $this->menuItens($idioma)->create(['tipo' => $tipo, 'pagina_id' => $paginaId, 'ordem' => $this->menuItens($idioma)->max('ordem') + 1]);
         } elseif (! $mostrar) {
             $item?->delete(); // os subitens dele viram itens
         }
@@ -127,10 +163,29 @@ class Site extends Model
         return $this->belongsTo(Imagem::class, 'foto_id');
     }
 
-    /** No ar enquanto a pessoa quiser ter página e puder administrá-la: docente não desativado ou admin */
+    /** No ar enquanto a pessoa quiser ter página, for docente não desativado e o admin não o tiver desativado. Admin não tem página. */
     public function publicado(): bool
     {
-        return ! $this->sem_pagina && User::autorizado($this->codpes);
+        return ! $this->sem_pagina && ! $this->desativado_em && Docente::visiveis()->where('codpes', $this->codpes)->exists();
+    }
+
+    /** Apaga o site com tudo: endereços, páginas de todos os idiomas, versões, menu, imagens e arquivos (também do disco). Devolve quantos arquivos saíram do disco. */
+    public function apagarTudo(): int
+    {
+        $caminhos = $this->imagens()->pluck('caminho')->merge($this->arquivos()->pluck('caminho'))->all();
+        DB::transaction(function () {
+            $this->update(['foto_id' => null, 'pagina_inicial_id' => null]);
+            $this->delete(); // o resto sai em cascata
+        });
+        Storage::delete($caminhos);
+
+        return count($caminhos);
+    }
+
+    /** Imagens e arquivos de um site desativado pelo admin só abrem para o dono, que pode corrigi-lo, e para o admin */
+    public function visivelPara(?User $user): bool
+    {
+        return ! $this->desativado_em || ($user && ($user->codpes == $this->codpes || $user->can('admin')));
     }
 
     /**

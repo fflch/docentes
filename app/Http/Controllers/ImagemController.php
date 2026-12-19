@@ -24,7 +24,7 @@ class ImagemController extends Controller
         $site = $request->user()->site();
         $caminho = $request->file('imagem')->store("imagens/{$site->id}");
         abort_if($caminho === false, 500, 'Não foi possível guardar a imagem.');
-        $imagem = $site->imagens()->create(['caminho' => $caminho, 'nome' => Str::limit($request->file('imagem')->getClientOriginalName(), 250, '')]);
+        $imagem = $site->imagens()->create(['caminho' => $caminho, 'tamanho' => $request->file('imagem')->getSize(), 'nome' => Str::limit($request->file('imagem')->getClientOriginalName(), 250, '')]);
 
         return $request->expectsJson()
             ? response()->json(['url' => route('imagens.show', $imagem, false), 'nome' => $imagem->nome])
@@ -37,7 +37,7 @@ class ImagemController extends Controller
         $site = $request->user()->site();
         $imagem = $site->imagens()->findOrFail($id);
         $url = route('imagens.show', $imagem, false);
-        if ($imagem->id === $site->foto_id || $site->paginas()->where('conteudo', 'like', '%'.$url.'%')->exists()) {
+        if ($imagem->id === $site->foto_id || $site->todasAsPaginas()->where('conteudo', 'like', '%'.$url.'%')->exists()) {
             return $this->voltar($imagem->id === $site->foto_id ? 'Esta imagem é a sua foto.' : 'Esta imagem está em uma página. Tire-a do texto antes de apagar.', 'warning');
         }
         Storage::delete($imagem->caminho);
@@ -48,7 +48,7 @@ class ImagemController extends Controller
 
     public function show(Imagem $imagem)
     {
-        abort_unless(Storage::exists($imagem->caminho), 404);
+        abort_unless(Storage::exists($imagem->caminho) && $imagem->site->visivelPara(auth()->user()), 404);
 
         return Storage::response($imagem->caminho, null, [
             'Cache-Control' => 'public, max-age=31536000, immutable',

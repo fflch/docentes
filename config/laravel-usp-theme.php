@@ -7,10 +7,15 @@ $menu = [
 
 $right_menu = [
     [
-        'text' => 'Páginas criadas',
-        'title' => 'Docentes que criaram páginas',
-        'url' => config('app.url') . '/admin/paginas',
+        'text' => '<i class="fas fa-user-shield"></i> Administração',
+        'title' => 'Administração',
         'can' => 'admin',
+        'submenu' => [
+            ['text' => 'Páginas criadas', 'url' => config('app.url').'/admin/paginas'],
+            ['text' => 'Páginas em outros idiomas', 'url' => config('app.url').'/admin/paginas/idiomas'],
+            ['text' => 'Sites desativados', 'url' => config('app.url').'/admin/moderacao'],
+            ['text' => 'Uso de disco', 'url' => config('app.url').'/admin/disco'],
+        ],
     ],
     [
         // menu utilizado para views da biblioteca senhaunica-socialite.
@@ -19,45 +24,45 @@ $right_menu = [
     [
         'text' => '<i class="fas fa-cog"></i>',
         'title' => 'Configurar minha página',
-        'url' => config('app.url') . '/configuracoes',
+        'url' => config('app.url').'/configuracoes',
         'can' => 'configurar-site',
     ],
 ];
 
 $cadastrosAuxiliaresUrl = rtrim((string) env('CADASTROS_AUXILIARES_URL', ''), '/');
 $cadastrosAuxiliaresMensagensEndpoint = $cadastrosAuxiliaresUrl !== ''
-    ? $cadastrosAuxiliaresUrl . '/api/mensagens'
+    ? $cadastrosAuxiliaresUrl.'/api/mensagens'
     : '';
 
 return [
-    # valor default para a tag title, dentro da section title.
-    # valor pode ser substituido pela aplicação.
+    // valor default para a tag title, dentro da section title.
+    // valor pode ser substituido pela aplicação.
     'title' => config('app.name'),
 
-    # USP_THEME_SKIN deve ser colocado no .env da aplicação
+    // USP_THEME_SKIN deve ser colocado no .env da aplicação
     'skin' => env('USP_THEME_SKIN', 'fflch'),
-    # chave da sessão. Troque em caso de colisão com outra variável de sessão.
+    // chave da sessão. Troque em caso de colisão com outra variável de sessão.
     'session_key' => 'laravel-usp-theme',
 
-    # usado na tag base, permite usar caminhos relativos nos menus e demais elementos html
-    # na versão 1 era dashboard_url
+    // usado na tag base, permite usar caminhos relativos nos menus e demais elementos html
+    // na versão 1 era dashboard_url
     'app_url' => config('app.url'),
 
-    # login e logout
+    // login e logout
     'logout_method' => 'POST',
     'logout_url' => 'logout',
     'login_url' => 'login',
-    # opção de login local, habilitada no .env da aplicação consumidora
+    // opção de login local, habilitada no .env da aplicação consumidora
     'login_local' => env('USP_THEME_LOGIN_LOCAL', false),
 
-    # menus
+    // menus
     'menu' => $menu,
     'right_menu' => $right_menu,
 
-    # mensagens flash - https://uspdev.github.io/laravel#31-mensagens-flash
+    // mensagens flash - https://uspdev.github.io/laravel#31-mensagens-flash
     'mensagensFlash' => true,
 
-    # integração opcional com endpoint de mensagens do cadastros-auxiliares
+    // integração opcional com endpoint de mensagens do cadastros-auxiliares
     'cadastros_auxiliares_mensagens_integracao' => env('CADASTROS_AUXILIARES_MENSAGENS_INTEGRACAO', false),
     'cadastros_auxiliares_mensagens_endpoint_url' => env('CADASTROS_AUXILIARES_MENSAGENS_ENDPOINT_URL', $cadastrosAuxiliaresMensagensEndpoint),
     'cadastros_auxiliares_mensagens_sistema' => env('CADASTROS_AUXILIARES_SISTEMA_NAME', ''),
@@ -66,7 +71,7 @@ return [
     'cadastros_auxiliares_mensagens_refresh' => (int) env('CADASTROS_AUXILIARES_MENSAGENS_REFRESH', 30),
     'cadastros_auxiliares_password' => env('CADASTROS_AUXILIARES_PASSWORD', ''),
 
-    # container ou container-fluid
+    // container ou container-fluid
     'container' => 'container-fluid',
 
 ];

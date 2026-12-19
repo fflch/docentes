@@ -21,7 +21,7 @@ class ArquivoController extends Controller
     public function index(Request $request)
     {
         $site = $request->user()->site();
-        $paginas = $site->paginas()->get(['id', 'titulo', 'conteudo']);
+        $paginas = $site->todasAsPaginas()->get(['id', 'titulo', 'conteudo']);
         $item = fn ($modelo, string $url, ?string $nome, string $tipo) => [
             'tipo' => $tipo,
             'url' => $url,
@@ -52,6 +52,7 @@ class ArquivoController extends Controller
         abort_if($caminho === false, 500, 'Não foi possível guardar o arquivo.');
         $arquivo = $site->arquivos()->create([
             'caminho' => $caminho,
+            'tamanho' => $enviado->getSize(),
             'nome' => Str::limit(pathinfo($enviado->getClientOriginalName(), PATHINFO_FILENAME), 200, '')
                 .'.'.Str::lower($enviado->getClientOriginalExtension()),
         ]);
@@ -68,7 +69,7 @@ class ArquivoController extends Controller
         $site = $request->user()->site();
         $arquivo = $site->arquivos()->findOrFail($id);
         $url = route('arquivos.show', $arquivo, false);
-        if ($site->paginas()->where('conteudo', 'like', '%'.$url.'%')->exists()) {
+        if ($site->todasAsPaginas()->where('conteudo', 'like', '%'.$url.'%')->exists()) {
             return $this->voltar('Este arquivo está em uma página. Tire-o do texto antes de apagar.', 'warning');
         }
         Storage::delete($arquivo->caminho);
@@ -80,7 +81,7 @@ class ArquivoController extends Controller
     /** O pdf abre no navegador; os outros são sempre baixados, para nada ser executado neste domínio */
     public function show(Arquivo $arquivo)
     {
-        abort_unless(Storage::exists($arquivo->caminho), 404);
+        abort_unless(Storage::exists($arquivo->caminho) && $arquivo->site->visivelPara(auth()->user()), 404);
         $pdf = Str::endsWith($arquivo->nome, '.pdf');
 
         return Storage::response($arquivo->caminho, $arquivo->nome, [

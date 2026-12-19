@@ -5,18 +5,31 @@ use App\Http\Controllers\ArquivoController;
 use App\Http\Controllers\AssistenteController;
 use App\Http\Controllers\ConfiguracaoController;
 use App\Http\Controllers\FotoController;
+use App\Http\Controllers\IdiomasController;
 use App\Http\Controllers\ImagemController;
 use App\Http\Controllers\IndexController;
 use App\Http\Controllers\PaginaController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\VersaoController;
+use App\Support\Idiomas;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [IndexController::class, 'index'])->name('home');
 Route::get('/imagens/{imagem}', [ImagemController::class, 'show'])->name('imagens.show');
 Route::get('/arquivos/{arquivo}', [ArquivoController::class, 'show'])->name('arquivos.show');
 
-Route::get('/admin/paginas', [AdminController::class, 'paginas'])->middleware(['auth', 'can:admin'])->name('admin.paginas');
+Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/paginas', [AdminController::class, 'paginas'])->name('paginas');
+    Route::get('/paginas/idiomas', [AdminController::class, 'idiomas'])->name('idiomas');
+    Route::get('/disco', [AdminController::class, 'disco'])->name('disco');
+    // desativar (com motivo e aviso por e-mail) ou apagar um site, em todos os idiomas
+    Route::get('/moderacao', [AdminController::class, 'moderacao'])->name('moderacao');
+    Route::get('/sites/{site}/desativar', [AdminController::class, 'desativarForm'])->name('sites.desativar');
+    Route::post('/sites/{site}/desativar', [AdminController::class, 'desativar']);
+    Route::post('/sites/{site}/reativar', [AdminController::class, 'reativar'])->name('sites.reativar');
+    Route::get('/sites/{site}/apagar', [AdminController::class, 'apagarForm'])->name('sites.apagar');
+    Route::delete('/sites/{site}', [AdminController::class, 'apagar'])->name('sites.destroy');
+});
 
 // Cada pessoa (docente ou admin) configura só o próprio site
 Route::middleware(['auth', 'can:configurar-site'])->prefix('configuracoes')->group(function () {
@@ -27,6 +40,11 @@ Route::middleware(['auth', 'can:configurar-site'])->prefix('configuracoes')->gro
     Route::put('/paginas-prontas/conteudo', [ConfiguracaoController::class, 'secoes'])->name('configuracoes.secoes');
     Route::put('/endereco', [ConfiguracaoController::class, 'endereco'])->name('configuracoes.endereco');
     Route::put('/cores', [ConfiguracaoController::class, 'cores'])->name('configuracoes.cores');
+    Route::get('/idiomas', [IdiomasController::class, 'index'])->name('configuracoes.idiomas');
+    // um idioma por vez: ligar já abre o passo a passo dele; desligar tira a versão do ar, sem apagar as páginas
+    Route::post('/idiomas/{idioma}/ativar', [IdiomasController::class, 'ativar'])->whereIn('idioma', array_keys(Idiomas::TODOS))->name('idiomas.ativar');
+    Route::post('/idiomas/{idioma}/desativar', [IdiomasController::class, 'desativar'])->whereIn('idioma', array_keys(Idiomas::TODOS))->name('idiomas.desativar');
+    Route::get('/idiomas/{idioma}/{passo?}', [IdiomasController::class, 'show'])->whereIn('idioma', array_keys(Idiomas::TODOS))->name('idiomas.assistente');
     Route::put('/foto', [FotoController::class, 'update'])->name('configuracoes.foto');
     Route::delete('/foto', [FotoController::class, 'destroy']);
     Route::put('/menu', [ConfiguracaoController::class, 'menu'])->name('configuracoes.menu');
@@ -43,4 +61,6 @@ Route::middleware(['auth', 'can:configurar-site'])->prefix('configuracoes')->gro
 });
 
 // Sites dos docentes. fallback() deixa esta rota por último: as rotas do sistema sempre vencem.
+// /fulano/en e /fulano/en/pagina: a versão do site em outro idioma (só os códigos de Idiomas::TODOS)
+Route::get('/{slug}/{idioma}/{pagina?}', [SiteController::class, 'idioma'])->whereIn('idioma', array_keys(Idiomas::TODOS))->name('site.idioma');
 Route::get('/{slug}/{pagina?}', [SiteController::class, 'show'])->name('site')->fallback();
